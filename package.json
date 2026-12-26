@@ -56,6 +56,16 @@
         "command": "salchichaRpg.changeClass",
         "title": "Cambiar de clase",
         "category": "Salchicha RPG"
+      },
+      {
+        "command": "salchichaRpg.useAbility",
+        "title": "Usar habilidad",
+        "category": "Salchicha RPG"
+      },
+      {
+        "command": "salchichaRpg.useUltimate",
+        "title": "Usar definitiva",
+        "category": "Salchicha RPG"
       }
     ],
     "configuration": {
@@ -72,6 +82,30 @@
           "type": "boolean",
           "default": true,
           "description": "Mostrar avisos en momentos importantes, como subir de nivel."
+        },
+        "salchichaRpg.testCommands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "npm test",
+            "npm run test",
+            "npx vitest",
+            "npx jest",
+            "pnpm test",
+            "yarn test",
+            "bun test",
+            "pytest",
+            "python -m pytest",
+            "cargo test",
+            "go test",
+            "dotnet test",
+            "mvn test",
+            "gradle test",
+            "./gradlew test"
+          ],
+          "markdownDescription": "Comandos de terminal que cuentan como tests cuando terminan bien. También valen seguidos de argumentos. Requiere la integración de shell de la terminal."
         },
         "salchichaRpg.animations": {
           "type": "boolean",

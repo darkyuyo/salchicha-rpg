@@ -4,6 +4,7 @@ import { CLASSES } from '../../src/engine/classes';
 import { MAX_LEVEL, maxHp, xpForNextLevel } from '../../src/engine/progression';
 import { CLASS_IDS, type ClassId } from '../../src/engine/types';
 import type { HostMessage } from '../../src/shared/messages';
+import Abilities from './Abilities.vue';
 import { act } from './host';
 import Meter from './Meter.vue';
 import SceneView from './SceneView.vue';
@@ -24,6 +25,7 @@ const switchTo = (event: Event): void => act({ type: 'SWITCH_CLASS', classId: (e
   </header>
   <Meter label="Vida" kind="hp" :value="progress.hp" :max="maxHp(classId, progress)" />
   <Meter label="XP" kind="xp" :value="top ? 1 : progress.xp" :max="top ? 1 : xpForNextLevel(progress.level)" :text="top ? 'Nivel máximo' : undefined" />
+  <Abilities :snapshot="message.snapshot" :class-id="classId" />
   <p v-if="state.sleepUntil !== null" class="notice">Durmiendo. Mientras tanto gana la mitad de XP.</p>
   <label class="field">
     <span>Clase</span>

@@ -1,16 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import * as vscode from 'vscode';
+import { abilityBlock } from '../engine/abilities';
 import { CLASSES } from '../engine/classes';
 import { DiagnosticsTracker } from '../engine/diagnostics';
 import { DEFAULT_DAILY_XP_CAP, maxHp } from '../engine/progression';
 import { systemRng } from '../engine/rng';
-import { CLASS_IDS, type Effect, type GameEvent } from '../engine/types';
+import { CLASS_IDS, type AbilitySlot, type Effect, type GameEvent } from '../engine/types';
 import { toSnapshot, trimEffects, type HostMessage } from '../shared/messages';
 import { Game } from './game';
+import { watchCommits } from './git';
 import { WindowLock } from './lock';
 import { PanelProvider, VIEW_ID } from './panel';
 import { loadSalt, ProblemWatcher } from './problems';
 import { SaveStore } from './store';
+import { watchTests } from './tests';
 
 const TICK_MS = 1_000;
 const TICKS_PER_SYNC = 2;
@@ -91,6 +94,16 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
     if (choice) play({ type: 'SWITCH_CLASS', classId: choice.classId });
   }
 
+  function useAbility(slot: AbilitySlot): void {
+    const { activeClass, classes, sleepUntil, enemies } = current.state;
+    const progress = activeClass && classes[activeClass];
+    if (!activeClass || !progress) return void vscode.commands.executeCommand(`${VIEW_ID}.focus`);
+    const scene = { now: Date.now(), asleep: sleepUntil !== null, hasTarget: Object.keys(enemies).length > 0 };
+    const reason = abilityBlock(activeClass, progress, slot, scene);
+    if (reason) void vscode.window.setStatusBarMessage(`${CLASSES[activeClass][slot].name}: ${reason}`, 4000);
+    else play({ type: 'USE_ABILITY', slot });
+  }
+
   const active = (): void => void (lastActivity = Date.now());
   const saving = new Set<string>();
   context.subscriptions.push(
@@ -100,6 +113,10 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
     vscode.commands.registerCommand('salchichaRpg.openPanel', () => vscode.commands.executeCommand(`${VIEW_ID}.focus`)),
     vscode.commands.registerCommand('salchichaRpg.changeClass', changeClass),
+    vscode.commands.registerCommand('salchichaRpg.useAbility', () => useAbility('ability')),
+    vscode.commands.registerCommand('salchichaRpg.useUltimate', () => useAbility('ultimate')),
+    watchTests(() => settings().get<string[]>('testCommands', []), () => current.dispatch([{ type: 'TESTS_PASSED' }])),
+    watchCommits(() => current.dispatch([{ type: 'COMMIT_CREATED' }])),
     vscode.window.onDidChangeTextEditorSelection(active),
     vscode.workspace.onDidChangeTextDocument(({ document }) => {
       if (document.uri.scheme !== 'output') active();

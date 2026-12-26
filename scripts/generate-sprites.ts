@@ -5,6 +5,7 @@ import { BACKGROUNDS, BG_PALETTE } from './sprites/backgrounds.ts';
 import { CREATURES } from './sprites/creatures.ts';
 import { DOG_PARTS, OUTFITS } from './sprites/dog.ts';
 import { EFFECTS } from './sprites/effects.ts';
+import { ITEM_ART } from './sprites/items.ts';
 import { Bitmap, COAT_COLORS, PALETTE, type Matrix } from './sprites/grid.ts';
 
 interface Entry { art: Matrix; palette: Record<string, string> }
@@ -15,6 +16,7 @@ for (const [coat, colors] of Object.entries(COAT_COLORS)) {
   for (const [part, art] of Object.entries(DOG_PARTS)) add(`dog.${coat}.${part}`, art, { ...PALETTE, ...colors });
 }
 for (const [name, art] of Object.entries(OUTFITS)) add(`outfit.${name}`, art);
+for (const [name, art] of Object.entries(ITEM_ART)) add(`item.${name}`, art);
 for (const [name, art] of Object.entries(CREATURES)) add(name, art);
 for (const [name, art] of Object.entries(EFFECTS)) add(name, art);
 for (const [name, art] of Object.entries(BACKGROUNDS)) add(`bg.${name}`, art, BG_PALETTE);
@@ -52,7 +54,7 @@ const coats = Object.keys(COAT_COLORS);
   rowsOf.push({ look: { coat: coats[i % 3]!, classId: classes[i % 5]!, extra: i }, animation }));
 const cellW = FRAME_W * S + 4;
 const cellH = FRAME_H * S + 4;
-const sheet = new Bitmap(cellW * 8, cellH * (rowsOf.length + 4) + 64 * S * 2 + 8, '#6f8f86');
+const sheet = new Bitmap(cellW * 8, cellH * (rowsOf.length + 6) + 64 * S * 2 + 8, '#6f8f86');
 const drawDog = (look: DogLook, animation: Animation, frame: number, cx: number, cy: number): void => {
   const clip = { x: cx, y: cy, w: FRAME_W * S, h: FRAME_H * S };
   sheet.draw(Array<string>(FRAME_H).fill('z'.repeat(FRAME_W)), cx, cy, { z: '#84a79c' }, S);
@@ -70,6 +72,13 @@ classes.forEach((classId, i) => drawDog({ coat: 'brown', classId, extra: 0 }, 'i
 coats.forEach((coat, i) => drawDog({ coat, classId: '', extra: 0 }, 'idle', 0, (5 + i) * cellW, y));
 y += cellH;
 classes.forEach((classId, i) => drawDog({ coat: coats[(i + 1) % 3]!, classId, extra: 10 }, 'idle', 0, i * cellW, y));
+y += cellH;
+// Seven full sets, one item of every slot each.
+const itemIds = Object.keys(ITEM_ART);
+for (let i = 0; i < 7; i++) {
+  const [head, body, weapon, collar] = [0, 7, 14, 21].map((slot) => itemIds[slot + i]!) as [string, string, string, string];
+  drawDog({ coat: coats[i % 3]!, classId: 'warrior', extra: i, gear: { head, body, weapon, collar } }, 'idle', 0, i * cellW, y);
+}
 y += cellH;
 const strip = (names: string[], top: number): void => {
   let x = 4;

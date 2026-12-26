@@ -16,14 +16,14 @@ interface Puff { x: number; y: number; age: number }
 
 /** Frames that each effect keeps the stage before the next one starts. */
 const LENGTH: Record<Effect['type'], number> = {
-  spawn: 4, roll: 13, attack: 9, flee: 7, hurt: 5, heal: 5, xp: 5, levelUp: 18, sleep: 4, wake: 4,
+  spawn: 4, roll: 13, attack: 9, flee: 7, hurt: 5, heal: 5, xp: 5, levelUp: 18, loot: 14, dodge: 5, ability: 12, sleep: 4, wake: 4,
 };
 const MAX_QUEUE = 16;
 
 export function dogLook({ state }: Snapshot): DogLook | null {
   const { dog, activeClass, classes } = state;
   const progress = activeClass && classes[activeClass];
-  return dog && activeClass && progress ? { coat: dog.coat, classId: activeClass, extra: bodyExtra(progress.level) } : null;
+  return dog && activeClass && progress ? { coat: dog.coat, classId: activeClass, extra: bodyExtra(progress.level), gear: progress.equipment } : null;
 }
 
 /** Turns snapshots and effects into frames. It never decides anything about the game. */
@@ -108,6 +108,14 @@ export class Scene {
       drawText(ctx, text, left, top);
       if (icon) drawSprite(ctx, icon, left + text.length * 4 + 1, top);
     }
+    if (this.playing?.effect.type === 'loot') {
+      const name = `item.${this.playing.effect.itemId}`;
+      const { w, h } = spriteSize(name);
+      const y = 26 - Math.min(12, this.playing.age * 2);
+      drawSprite(ctx, name, (width - w) / 2, y - h / 2);
+      for (let i = 0; i < 4; i++) drawSprite(ctx, (clock + i) % 2 ? 'sparkle' : 'sparkle.small', width / 2 + [-15, 11, -13, 9][i]!, y + [-8, -7, 5, 6][i]!);
+    }
+    if (this.playing?.effect.type === 'ability') this.drawAbility(ctx, this.playing.effect, this.playing.age);
     if (this.roll) {
       const { nat, age } = this.roll;
       const x = Math.floor(width / 2) - 10;
@@ -123,14 +131,28 @@ export class Scene {
     if (!look) return;
     const asleep = snapshot.state.sleepUntil !== null;
     const { pose, clock } = this;
+    const now = Date.now();
+    if (snapshot.state.buffs.imp > now) drawSprite(ctx, `imp.${Math.floor(clock / 4) % 2}`, 46, FLOOR - 16 + (Math.floor(clock / 4) % 2));
+    ctx.globalAlpha = snapshot.state.buffs.vanish > now ? 0.4 : 1;
     if (pose) drawDog(ctx, look, pose.animation, Math.floor(pose.age / pose.speed), 0, DOG_Y);
     else if (asleep) {
       drawDog(ctx, look, 'sleep', Math.floor(clock / 5), 0, DOG_Y);
       for (let i = 0; i < 3; i++) if (Math.floor(clock / 6) % 4 > i) drawSprite(ctx, 'z', 46 + i * 5, DOG_Y + 8 - i * 6);
     } else drawDog(ctx, look, 'idle', Math.floor(clock / 3), 0, DOG_Y);
+    ctx.globalAlpha = 1;
     if (pose?.animation === 'levelUp') {
       for (let i = 0; i < 6; i++) drawSprite(ctx, (clock + i) % 3 ? 'sparkle' : 'sparkle.small', 4 + i * 9, DOG_Y + 2 + ((i * 11 + clock * 2) % 26));
     }
+  }
+
+  private drawAbility(ctx: Ctx, { classId, slot }: Extract<Effect, { type: 'ability' }>, age: number): void {
+    const { width } = this;
+    const at = (i: number): number => DOG_ROOM - 6 + ((i * 17) % Math.max(20, width - DOG_ROOM));
+    if (classId === 'mage' && slot === 'ability' && age > 3) drawSprite(ctx, 'fireball', DOG_ROOM - 8 + (age - 4) * 6, FLOOR - 16);
+    else if (classId === 'mage' && slot === 'ultimate') for (let i = 0; i < 9; i++) drawSprite(ctx, 'kibble', at(i), ((i * 23 + age * 7) % 52) - 2);
+    else if (classId === 'warrior' && slot === 'ability' && age > 2) for (let i = 0; i < 3; i++) drawSprite(ctx, 'slash', at(i + age), FLOOR - 20 + ((i * 5) % 9));
+    else if (classId === 'cleric') for (let i = 0; i < 4; i++) drawSprite(ctx, 'heart', 10 + i * 11, DOG_Y + 14 - ((age * 2 + i * 5) % 18));
+    else for (let i = 0; i < 6; i++) drawSprite(ctx, 'spark.magic', 6 + i * 9, DOG_Y + 24 - ((age * 3 + i * 9) % 28));
   }
 
   private actor(id: string): Actor | undefined {
@@ -206,6 +228,15 @@ export class Scene {
         // Experience without a fight is a walk in the woods.
         if (!this.pose) this.act('walk', 2);
         this.float(`+${effect.amount}XP`, 14, DOG_Y);
+        break;
+      case 'ability':
+        this.act('cast', 2);
+        break;
+      case 'dodge':
+        this.act('walk', 1);
+        this.float('-0', 34, DOG_Y);
+        break;
+      case 'loot':
         break;
       case 'levelUp':
         this.act('levelUp', 2);

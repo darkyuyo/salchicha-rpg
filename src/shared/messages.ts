@@ -1,5 +1,5 @@
 import { cleanName } from '../engine/save';
-import { CLASS_IDS, COATS, type Effect, type EnemyKind, type GameEvent, type GameState } from '../engine/types';
+import { CLASS_IDS, COATS, GEAR_SLOTS, type Effect, type EnemyKind, type GameEvent, type GameState } from '../engine/types';
 
 /** What the panel needs to draw. Hashes and other internals never leave the host. */
 export interface Snapshot {
@@ -56,5 +56,14 @@ function parsePlayerEvent(event: Record<string, unknown>): GameEvent | null {
     return name && has(COATS, coat) && has(CLASS_IDS, classId) ? { type, name, coat, classId } : null;
   }
   if (type === 'SWITCH_CLASS') return has(CLASS_IDS, classId) ? { type, classId } : null;
+  const slot = event['slot'];
+  if (type === 'USE_ABILITY') return slot === 'ability' || slot === 'ultimate' ? { type, slot } : null;
+  if (type === 'UNEQUIP') return has(GEAR_SLOTS, slot) ? { type, slot } : null;
+  if (type === 'EQUIP') return typeof event['itemId'] === 'string' ? { type, itemId: event['itemId'] } : null;
+  if (type === 'CHOOSE_SUBCLASS') return typeof event['subclass'] === 'string' ? { type, subclass: event['subclass'] } : null;
+  if (type === 'CHOOSE_TALENT') {
+    const { level, option } = event;
+    return typeof level === 'number' && (option === 0 || option === 1) ? { type, level, option } : null;
+  }
   return null;
 }

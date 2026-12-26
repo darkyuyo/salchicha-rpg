@@ -1,6 +1,9 @@
-import { MAX_LEVEL, maxHp, xpForNextLevel } from './progression';
+import { CLASSES, SUBCLASS_LEVEL } from './classes';
+import { findItem } from './items';
+import { MAX_LEVEL, maxHp, newClassProgress, xpForNextLevel } from './progression';
 import { createInitialState, SAVE_VERSION } from './state';
-import { CLASS_IDS, COATS, type ClassId, type ClassProgress, type GameState } from './types';
+import { TALENTS } from './talents';
+import { CLASS_IDS, COATS, GEAR_SLOTS, type ClassId, type ClassProgress, type GameState } from './types';
 
 type Json = Record<string, unknown>;
 
@@ -10,7 +13,19 @@ export const NAME_MAX = 20;
 export const cleanName = (name: string): string => name.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, NAME_MAX);
 
 /** migrations[n] turns a version n save into version n + 1. */
-export const migrations: Record<number, (save: Json) => Json> = {};
+export const migrations: Record<number, (save: Json) => Json> = {
+  // Version 2 added abilities, subclasses, talents and loot.
+  1: (save) => ({
+    ...save,
+    classes: Object.fromEntries(Object.entries(object(save['classes'], 'clases')).map(([id, value]) => [
+      id, { subclass: null, talents: {}, equipment: { head: null, body: null, weapon: null, collar: null }, cooldowns: { ability: 0, ultimate: 0 }, ...object(value, id) },
+    ])),
+    limits: { test: 0, commit: 0, ...object(save['limits'], 'límites') },
+    counters: { tests: 0, commits: 0, criticals: 0, abilities: 0, ...object(save['counters'], 'contadores') },
+    inventory: [],
+    buffs: { warCry: 0, imp: 0, vanish: 0, sureCrit: 0 },
+  }),
+};
 
 class InvalidSave extends Error {}
 
@@ -38,14 +53,32 @@ function numbers<T extends object>(value: unknown, template: T, name: string): T
   return Object.fromEntries(Object.keys(template).map((key) => [key, number(source[key], `${name}.${key}`)])) as T;
 }
 
-function parseProgress(classId: ClassId, value: unknown): ClassProgress {
+function parseProgress(classId: ClassId, value: unknown, inventory: readonly string[]): ClassProgress {
   const raw = object(value, classId);
   const level = integer(raw['level'], 'nivel', 1, MAX_LEVEL);
   const progress: ClassProgress = {
+    ...newClassProgress(classId),
     level,
     xp: level === MAX_LEVEL ? 0 : integer(raw['xp'], 'xp', 0, xpForNextLevel(level) - 1),
     hp: integer(raw['hp'], 'vida'),
   };
+  progress.cooldowns = numbers(raw['cooldowns'], progress.cooldowns, 'enfriamientos');
+  if (raw['subclass'] !== null) {
+    if (level < SUBCLASS_LEVEL) fail('la subclase llegó antes de tiempo');
+    progress.subclass = oneOf(raw['subclass'], CLASSES[classId].subclasses.map(({ id }) => id), 'subclase');
+  }
+  for (const [key, option] of Object.entries(object(raw['talents'], 'talentos'))) {
+    const talentLevel = Number(key);
+    if (!Object.hasOwn(TALENTS, key) || talentLevel > level || (option !== 0 && option !== 1)) fail('hay un talento imposible');
+    progress.talents[talentLevel] = option as 0 | 1;
+  }
+  const equipment = object(raw['equipment'], 'equipo');
+  for (const slot of GEAR_SLOTS) {
+    const id = equipment[slot];
+    if (id === null) continue;
+    if (typeof id !== 'string' || !inventory.includes(id) || findItem(id)?.slot !== slot) fail('hay un objeto equipado que no corresponde');
+    progress.equipment[slot] = id as string;
+  }
   progress.hp = Math.min(progress.hp, maxHp(classId, progress));
   return progress;
 }
@@ -59,9 +92,12 @@ function parseCurrent(raw: Json): GameState {
     state.dog = { name: name || fail('el nombre está vacío'), coat: oneOf(dog['coat'], COATS, 'pelaje') };
     state.activeClass = oneOf(raw['activeClass'], CLASS_IDS, 'clase');
   }
+  state.inventory = list(raw['inventory'], 'inventario', 500, (id) => findItem(string(id, 'objeto', 64))?.id ?? fail('hay un objeto desconocido'));
+  if (new Set(state.inventory).size !== state.inventory.length) fail('hay objetos repetidos');
+  state.buffs = numbers(raw['buffs'], state.buffs, 'efectos');
   for (const [id, value] of Object.entries(object(raw['classes'], 'clases'))) {
     const classId = oneOf(id, CLASS_IDS, 'clase');
-    state.classes[classId] = parseProgress(classId, value);
+    state.classes[classId] = parseProgress(classId, value, state.inventory);
   }
   if (state.activeClass && !state.classes[state.activeClass]) fail('falta el progreso de la clase activa');
   state.sleepUntil = raw['sleepUntil'] === null ? null : number(raw['sleepUntil'], 'siesta');

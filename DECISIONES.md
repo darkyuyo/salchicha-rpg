@@ -12,3 +12,13 @@ Detalles que el plan no fijaba. Se eligió siempre la opción más simple.
 - **Los hashes de problemas** llevan una sal aleatoria propia de cada equipo, para que no se puedan adivinar.
 - **Sin enemigos** el perro recupera 1 de vida por minuto. Al despertar de la siesta recupera toda la vida.
 - **Bajo el nivel máximo** la XP sobrante pasa al nivel siguiente. En el nivel 20 ya no se gana XP.
+
+## Fase 2
+
+- **Habilidades sin jefe:** los enemigos comunes solo caen al resolver el problema, así que las habilidades de daño los marcan y su derrota da más XP. La marca no se acumula.
+- **El inventario es común** a todas las clases; el equipo puesto es de cada una. Un objeto equipado reemplaza el atuendo de la clase en esa ranura.
+- **Objeto repetido:** se cambia por 15 XP.
+- **Talentos:** las mismas diez parejas para todas las clases. Los talentos y la subclase no se pueden rehacer.
+- **Topes:** 50 % de reducción de enfriamiento y 60 % de esquivar.
+- **La curación del Clérigo por tests** no tiene límite de tiempo; la XP sí.
+- **Commits:** además del padre y la fecha (2 minutos), se exige la misma rama y que no haya merge. Si la rama quedó igual a su remoto se asume que fue un pull. No cuentan los merges ni `--amend`. Un `git merge --ff-only` local de una rama sin remoto con un único commit de hace menos de 2 minutos es indistinguible de un commit y sí cuenta.

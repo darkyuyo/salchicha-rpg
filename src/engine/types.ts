@@ -1,4 +1,4 @@
-export const CLASS_IDS = ['warrior', 'mage', 'warlock'] as const;
+export const CLASS_IDS = ['warrior', 'mage', 'warlock', 'rogue', 'cleric'] as const;
 export type ClassId = (typeof CLASS_IDS)[number];
 
 export const COATS = ['brown', 'blackTan', 'cream'] as const;
@@ -8,6 +8,11 @@ export const STAT_IDS = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 export type StatId = (typeof STAT_IDS)[number];
 export type Stats = Record<StatId, number>;
 
+export const GEAR_SLOTS = ['head', 'body', 'weapon', 'collar'] as const;
+export type GearSlot = (typeof GEAR_SLOTS)[number];
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+export type AbilitySlot = 'ability' | 'ultimate';
+
 export type EnemyKind = 'slime' | 'goblin';
 
 export interface Enemy {
@@ -15,12 +20,29 @@ export interface Enemy {
   /** Irreversible fingerprint of the diagnostic. Never the message or the path. */
   hash: string;
   kind: EnemyKind;
+  /** Extra fraction of XP earned with abilities. */
+  weak?: number;
 }
 
 export interface ClassProgress {
   level: number;
   xp: number;
   hp: number;
+  subclass: string | null;
+  /** Even level -> chosen option. */
+  talents: Record<number, 0 | 1>;
+  equipment: Record<GearSlot, string | null>;
+  /** Moment when each ability is ready again. */
+  cooldowns: Record<AbilitySlot, number>;
+}
+
+/** Moment when each temporary effect ends. */
+export interface Buffs {
+  warCry: number;
+  imp: number;
+  vanish: number;
+  /** Lasts until the next roll, so it is a flag: 1 or 0. */
+  sureCrit: number;
 }
 
 export interface LogEntry {
@@ -34,6 +56,10 @@ export interface Counters {
   slimes: number;
   goblins: number;
   naps: number;
+  tests: number;
+  commits: number;
+  criticals: number;
+  abilities: number;
 }
 
 export interface GameState {
@@ -44,10 +70,13 @@ export interface GameState {
   sleepUntil: number | null;
   daily: { date: string; xp: number };
   /** Last time each rate-limited reward was paid. */
-  limits: { save: number };
+  limits: { save: number; test: number; commit: number };
   /** Diagnostic hash -> moment when it can pay XP again. */
   recentHashes: Record<string, number>;
   counters: Counters;
+  /** Unique items, shared by every class. */
+  inventory: string[];
+  buffs: Buffs;
   log: LogEntry[];
   /** Live enemies mirror the editor's diagnostics, so they are not persisted. */
   enemies: Record<string, Enemy>;
@@ -58,7 +87,14 @@ export interface GameState {
 export type GameEvent =
   | { type: 'CREATE_DOG'; name: string; coat: Coat; classId: ClassId }
   | { type: 'SWITCH_CLASS'; classId: ClassId }
+  | { type: 'USE_ABILITY'; slot: AbilitySlot }
+  | { type: 'CHOOSE_TALENT'; level: number; option: 0 | 1 }
+  | { type: 'CHOOSE_SUBCLASS'; subclass: string }
+  | { type: 'EQUIP'; itemId: string }
+  | { type: 'UNEQUIP'; slot: GearSlot }
   | { type: 'FILE_SAVED' }
+  | { type: 'TESTS_PASSED' }
+  | { type: 'COMMIT_CREATED' }
   | { type: 'ENEMY_SPAWNED'; enemy: Enemy }
   | { type: 'ENEMY_DEFEATED'; id: string }
   | { type: 'ENEMY_FLED'; id: string }
@@ -76,6 +112,9 @@ export type Effect =
   | { type: 'heal'; amount: number }
   | { type: 'xp'; amount: number }
   | { type: 'levelUp'; level: number }
+  | { type: 'loot'; itemId: string; rarity: Rarity }
+  | { type: 'dodge' }
+  | { type: 'ability'; classId: ClassId; slot: AbilitySlot }
   | { type: 'sleep' }
   | { type: 'wake' };
 

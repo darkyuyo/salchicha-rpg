@@ -15,4 +15,7 @@ export const ROLL_LINES: Record<RollQuality, readonly string[]> = {
 
 export const FLEE_LINES = ['huyó entre los matorrales. Sin XP.', 'se escapó por la gatera. Sin XP.', 'fingió ser un comentario y se fue. Sin XP.'];
 export const REPEAT_LINES = ['ya era cliente frecuente. Sin XP por ahora.', 'olía a conocido. Sin XP por ahora.'];
+export const DODGE_LINES = ['pasa por debajo del golpe. Ventajas de medir 20 cm', 'se agacha. Nadie nota la diferencia', 'esquiva el golpe y lo convierte en estiramiento'];
+export const TEST_LINES = ['Todos los tests en verde. Mueve la cola a 60 Hz.', 'Los tests pasan. El perro sospecha, pero celebra.', 'Suite aprobada. Exige un premio por aserción.'];
+export const COMMIT_LINES = ['Entierra un commit en el jardín de la historia.', 'Commit firmado con la pata. Es legible.', 'Commit nuevo. Olió el diff y lo aprobó.'];
 export const HURT_LINES = ['Mordisco en la cola', 'Pellizco en la oreja', 'Pisotón en una patita'];

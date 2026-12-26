@@ -1,4 +1,5 @@
 import { CLASSES } from './classes';
+import { collectMods } from './mods';
 import type { ClassId, ClassProgress, Stats } from './types';
 
 export const MAX_LEVEL = 20;
@@ -21,10 +22,14 @@ export const mainModifier = (classId: ClassId, progress: ClassProgress): number 
   statModifier(statsFor(classId, progress.level)[CLASSES[classId].mainStat]);
 
 export const maxHp = (classId: ClassId, progress: ClassProgress): number =>
-  20 + progress.level * (5 + statModifier(statsFor(classId, progress.level).con));
+  20 + progress.level * (5 + statModifier(statsFor(classId, progress.level).con)) + collectMods(classId, progress).maxHp;
 
 export function newClassProgress(classId: ClassId): ClassProgress {
-  const progress: ClassProgress = { level: 1, xp: 0, hp: 0 };
+  const progress: ClassProgress = {
+    level: 1, xp: 0, hp: 0, subclass: null, talents: {},
+    equipment: { head: null, body: null, weapon: null, collar: null },
+    cooldowns: { ability: 0, ultimate: 0 },
+  };
   progress.hp = maxHp(classId, progress);
   return progress;
 }

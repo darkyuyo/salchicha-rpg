@@ -1,10 +1,13 @@
-import { CLASSES } from './classes';
-import { ENEMY_NAMES, FLEE_LINES, HURT_LINES, REPEAT_LINES, ROLL_LINES } from './flavor';
+import { abilityBlock, BUFF_MS, cooldownFor } from './abilities';
+import { CLASSES, SUBCLASS_LEVEL } from './classes';
+import { COMMIT_LINES, DODGE_LINES, ENEMY_NAMES, FLEE_LINES, HURT_LINES, REPEAT_LINES, ROLL_LINES, TEST_LINES } from './flavor';
+import { findItem, RARITY_NAMES, rollItem } from './items';
 import { collectMods, type Mods } from './mods';
 import { MAX_LEVEL, mainModifier, maxHp, newClassProgress, xpForNextLevel } from './progression';
 import { pick, rollDie } from './rng';
+import { TALENTS } from './talents';
 import type {
-  ClassId, ClassProgress, Effect, EngineContext, EngineResult, EnemyKind, GameEvent, GameState, RollQuality,
+  AbilitySlot, Buffs, ClassId, ClassProgress, Effect, EngineContext, EngineResult, EnemyKind, GameEvent, GameState, Rarity, RollQuality,
 } from './types';
 
 export const MINUTE = 60_000;
@@ -14,7 +17,13 @@ export const ENEMY_ATTACK_MS = MINUTE;
 const REGEN_MS = MINUTE;
 const LOG_LIMIT = 40;
 
-export const BASE_XP = { save: 5, slime: 10, goblin: 25 } as const;
+export const BASE_XP = { save: 5, slime: 10, goblin: 25, test: 40, commit: 50 } as const;
+export const TEST_LIMIT_MS = 10 * MINUTE;
+export const COMMIT_LIMIT_MS = 5 * MINUTE;
+const LOOT_CHANCE = 0.1;
+const DUPLICATE_XP = 15;
+const MAX_DODGE = 0.6;
+const IMP_XP = 0.2;
 const ENEMY_DAMAGE: Record<EnemyKind, number> = { slime: 1, goblin: 2 };
 const XP_BY_QUALITY: Record<RollQuality, number> = { fumble: 0.5, normal: 1, good: 1.25, critical: 2 };
 const DAMAGE_BY_QUALITY: Record<RollQuality, number> = { fumble: 0.5, normal: 1, good: 1.5, critical: 2 };
@@ -37,6 +46,10 @@ class Turn {
 
   get asleep(): boolean {
     return this.state.sleepUntil !== null && this.ctx.now < this.state.sleepUntil;
+  }
+
+  buff(name: Exclude<keyof Buffs, 'sureCrit'>): boolean {
+    return this.state.buffs[name] > this.ctx.now;
   }
 
   get dogName(): string {
@@ -84,6 +97,7 @@ class Turn {
   heal(amount: number): void {
     const { hero } = this;
     if (!hero || this.asleep) return;
+    amount = Math.round(amount * (1 + hero.mods.healing));
     const healed = Math.min(amount, maxHp(hero.classId, hero.progress) - hero.progress.hp);
     if (healed <= 0) return;
     hero.progress.hp += healed;
@@ -114,9 +128,11 @@ class Turn {
   }
 
   roll(hero: NonNullable<Turn['hero']>): { nat: number; total: number; quality: RollQuality } {
-    const nat = rollDie(this.ctx.rng, 20);
-    const total = nat + mainModifier(hero.classId, hero.progress);
-    const quality: RollQuality = nat === 1 ? 'fumble' : nat === 20 ? 'critical' : total >= 12 ? 'good' : 'normal';
+    const sure = this.state.buffs.sureCrit > 0;
+    this.state.buffs.sureCrit = 0;
+    const nat = sure ? 20 : rollDie(this.ctx.rng, 20);
+    const total = nat + mainModifier(hero.classId, hero.progress) + hero.mods.rollBonus;
+    const quality: RollQuality = nat === 1 ? 'fumble' : nat >= 20 - hero.mods.critRange ? 'critical' : total >= 12 ? 'good' : 'normal';
     return { nat, total, quality };
   }
 
@@ -150,6 +166,51 @@ class Turn {
         this.gainXp(BASE_XP.save * (1 + hero.mods.saveXp));
         return;
       }
+      case 'TESTS_PASSED': {
+        // Healing has no limit: running the tests is always good for the dog.
+        this.heal(maxHp(hero.classId, hero.progress) * hero.mods.testHeal);
+        if (ctx.now - state.limits.test < TEST_LIMIT_MS) return;
+        state.limits.test = ctx.now;
+        state.counters.tests++;
+        this.log(`${pick(ctx.rng, TEST_LINES)} +${this.gainXp(BASE_XP.test * (1 + hero.mods.testXp))} XP.`);
+        return;
+      }
+      case 'COMMIT_CREATED': {
+        if (ctx.now - state.limits.commit < COMMIT_LIMIT_MS) return;
+        state.limits.commit = ctx.now;
+        state.counters.commits++;
+        this.log(`${pick(ctx.rng, COMMIT_LINES)} +${this.gainXp(BASE_XP.commit * (1 + hero.mods.commitXp))} XP.`);
+        return;
+      }
+      case 'USE_ABILITY':
+        this.useAbility(event.slot);
+        return;
+      case 'CHOOSE_SUBCLASS': {
+        const subclass = CLASSES[hero.classId].subclasses.find(({ id }) => id === event.subclass);
+        if (!subclass || hero.progress.level < SUBCLASS_LEVEL || hero.progress.subclass) return;
+        hero.progress.subclass = subclass.id;
+        this.capHp();
+        this.log(`${this.dogName} elige su camino: ${subclass.name}.`);
+        return;
+      }
+      case 'CHOOSE_TALENT': {
+        const talent = TALENTS[event.level]?.[event.option];
+        if (!talent || hero.progress.level < event.level || hero.progress.talents[event.level] !== undefined) return;
+        hero.progress.talents[event.level] = event.option;
+        this.log(`${this.dogName} aprende ${talent.name}.`);
+        return;
+      }
+      case 'EQUIP': {
+        const item = findItem(event.itemId);
+        if (!item || !state.inventory.includes(item.id)) return;
+        hero.progress.equipment[item.slot] = item.id;
+        this.capHp();
+        return;
+      }
+      case 'UNEQUIP':
+        hero.progress.equipment[event.slot] = null;
+        this.capHp();
+        return;
       case 'ENEMY_SPAWNED': {
         const { enemy } = event;
         if (state.enemies[enemy.id]) return;
@@ -178,6 +239,90 @@ class Turn {
   private enterClass(classId: ClassId): void {
     this.state.activeClass = classId;
     this.state.classes[classId] ??= newClassProgress(classId);
+    this.state.buffs = { warCry: 0, imp: 0, vanish: 0, sureCrit: 0 };
+  }
+
+  /** Losing a bonus may leave the dog above its new maximum. */
+  private capHp(): void {
+    const { hero } = this;
+    if (hero) hero.progress.hp = Math.min(hero.progress.hp, maxHp(hero.classId, hero.progress));
+  }
+
+  private power(hero: NonNullable<Turn['hero']>): number {
+    return (8 + hero.progress.level + mainModifier(hero.classId, hero.progress)) * (1 + hero.mods.damage + (this.buff('warCry') ? 0.5 : 0));
+  }
+
+  private drop(minimum?: Rarity): void {
+    const { state, ctx } = this;
+    const item = rollItem(ctx.rng, minimum);
+    this.effects.push({ type: 'loot', itemId: item.id, rarity: item.rarity });
+    if (state.inventory.includes(item.id)) {
+      this.log(`Otro ${item.name}. Lo cambia por ${this.gainXp(DUPLICATE_XP)} XP.`);
+      return;
+    }
+    state.inventory.push(item.id);
+    this.log(`Botín ${RARITY_NAMES[item.rarity]}: ${item.name}.`);
+  }
+
+  /** The next victory over each target pays more. Uses do not add up. */
+  private weaken(bonus: number, limit = Infinity): void {
+    // Errors first, since they are worth more.
+    const targets = Object.values(this.state.enemies).filter((enemy) => (enemy.weak ?? 0) < bonus).sort((a, b) => a.kind.localeCompare(b.kind));
+    for (const enemy of targets.slice(0, limit)) enemy.weak = bonus;
+  }
+
+  private useAbility(slot: AbilitySlot): void {
+    const { state, ctx, hero } = this;
+    if (!hero) return;
+    const { classId, progress } = hero;
+    const hasTarget = Object.keys(state.enemies).length > 0;
+    if (abilityBlock(classId, progress, slot, { now: ctx.now, asleep: this.asleep, hasTarget })) return;
+    progress.cooldowns[slot] = ctx.now + cooldownFor(classId, progress, slot);
+    state.counters.abilities++;
+    this.effects.push({ type: 'ability', classId, slot });
+    this.log(`${this.dogName} usa ${CLASSES[classId][slot].name}.`);
+    const until = ctx.now + BUFF_MS;
+    const full = maxHp(classId, progress);
+    switch (`${classId}.${slot}` as const) {
+      case 'warrior.ability':
+        this.weaken(0.25);
+        return;
+      case 'warrior.ultimate':
+        state.buffs.warCry = until;
+        return;
+      case 'mage.ability':
+        this.weaken(1, 1);
+        return;
+      case 'mage.ultimate':
+        this.weaken(0.5);
+        return;
+      case 'warlock.ability':
+        state.buffs.imp = until;
+        return;
+      case 'warlock.ultimate': {
+        // The pact is painful, never fatal.
+        const price = Math.min(progress.hp - 1, Math.round(full * 0.3));
+        if (price > 0) {
+          progress.hp -= price;
+          this.effects.push({ type: 'hurt', amount: price });
+        }
+        this.weaken(0.75);
+        return;
+      }
+      case 'rogue.ability':
+        state.buffs.sureCrit = 1;
+        return;
+      case 'rogue.ultimate':
+        state.buffs.vanish = until;
+        return;
+      case 'cleric.ability':
+        this.heal(full * 0.4);
+        return;
+      case 'cleric.ultimate':
+        if (this.asleep) this.wake();
+        this.heal(full);
+        return;
+    }
   }
 
   private defeat(id: string): void {
@@ -196,11 +341,14 @@ class Turn {
     state.counters[enemy.kind === 'slime' ? 'slimes' : 'goblins']++;
 
     const roll = this.roll(hero);
-    const damage = Math.max(1, Math.round((8 + hero.progress.level + mainModifier(hero.classId, hero.progress)) * DAMAGE_BY_QUALITY[roll.quality]));
+    const damage = Math.max(1, Math.round(this.power(hero) * DAMAGE_BY_QUALITY[roll.quality]));
+    if (roll.quality === 'critical') state.counters.criticals++;
     this.effects.push({ type: 'roll', ...roll }, { type: 'attack', enemyId: id, kind: enemy.kind, damage, quality: roll.quality });
-    const gained = this.gainXp(BASE_XP[enemy.kind] * XP_BY_QUALITY[roll.quality]);
+    const bonus = 1 + (enemy.kind === 'slime' ? hero.mods.warningXp : hero.mods.errorXp) + (enemy.weak ?? 0) + (this.buff('imp') ? IMP_XP * (1 + hero.mods.imp) : 0);
+    const gained = this.gainXp(BASE_XP[enemy.kind] * XP_BY_QUALITY[roll.quality] * bonus);
     this.log(`d20: ${roll.nat} (total ${roll.total}). ${this.dogName} ${CLASSES[hero.classId].attackVerb} ${name}. ${pick(ctx.rng, ROLL_LINES[roll.quality])} +${gained} XP.`);
     if (roll.quality === 'fumble') this.hurt(2);
+    if (roll.quality === 'critical' || ctx.rng.next() < LOOT_CHANCE + hero.mods.loot) this.drop();
   }
 
   private tick(active: boolean): void {
@@ -209,7 +357,7 @@ class Turn {
     if (enemies.length === 0) {
       if (ctx.now - state.lastRegenAt >= REGEN_MS) {
         state.lastRegenAt = ctx.now;
-        this.heal(1);
+        this.heal(1 + (this.hero?.mods.regen ?? 0));
       }
       return;
     }
@@ -220,6 +368,11 @@ class Turn {
     }
     if (ctx.now - state.lastEnemyAttackAt < ENEMY_ATTACK_MS) return;
     state.lastEnemyAttackAt = ctx.now;
+    if (this.buff('vanish') || ctx.rng.next() < Math.min(MAX_DODGE, this.hero?.mods.dodge ?? 0)) {
+      this.effects.push({ type: 'dodge' });
+      this.log(`${this.dogName} ${pick(ctx.rng, DODGE_LINES)}.`);
+      return;
+    }
     const amount = ENEMY_DAMAGE[enemies.some((e) => e.kind === 'goblin') ? 'goblin' : 'slime'];
     this.log(`${pick(ctx.rng, HURT_LINES)}: −${amount} de vida.`);
     this.hurt(amount);
