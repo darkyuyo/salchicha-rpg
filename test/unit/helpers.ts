@@ -1,4 +1,5 @@
 import { applyEvents } from '../../src/engine/engine';
+import { QUESTS } from '../../src/engine/quests';
 import { createInitialState } from '../../src/engine/state';
 import type { ClassId, Effect, EnemyKind, EngineContext, GameEvent, GameState, Rng } from '../../src/engine/types';
 
@@ -13,6 +14,8 @@ export class Sim {
   private ids = 0;
 
   constructor(classId: ClassId = 'warrior') {
+    // Quests pay by themselves, so by default they are already done.
+    this.state.daily = { ...this.state.daily, date: this.ctx.today, quests: QUESTS.map(({ id }) => id) };
     this.send({ type: 'CREATE_DOG', name: 'Frank', coat: 'brown', classId });
   }
 

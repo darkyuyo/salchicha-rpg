@@ -7,6 +7,7 @@ import Adventure from './Adventure.vue';
 import Character from './Character.vue';
 import Creator from './Creator.vue';
 import { connect } from './host';
+import Quests from './Quests.vue';
 import Tabs from './Tabs.vue';
 
 const message = shallowRef<HostMessage | null>(null);
@@ -20,7 +21,7 @@ const pendingChoice = computed(() => {
   const talent = Object.keys(TALENTS).map(Number).some((level) => level <= progress.level && progress.talents[level] === undefined);
   return talent || (progress.level >= SUBCLASS_LEVEL && progress.subclass === null);
 });
-const tabs = computed(() => [{ id: 'adventure', label: 'Aventura' }, { id: 'character', label: 'Personaje', badge: pendingChoice.value }]);
+const tabs = computed(() => [{ id: 'adventure', label: 'Aventura' }, { id: 'character', label: 'Personaje', badge: pendingChoice.value }, { id: 'quests', label: 'Misiones' }]);
 </script>
 
 <template>
@@ -31,7 +32,8 @@ const tabs = computed(() => [{ id: 'adventure', label: 'Aventura' }, { id: 'char
       <Tabs v-model="tab" :tabs="tabs" />
       <div id="tab-panel" class="panel" role="tabpanel" :aria-labelledby="`tab-${tab}`">
         <Adventure v-if="tab === 'adventure'" :message="message" :class-id="classId" />
-        <Character v-else :snapshot="message.snapshot" :class-id="classId" />
+        <Character v-else-if="tab === 'character'" :snapshot="message.snapshot" :class-id="classId" />
+        <Quests v-else :snapshot="message.snapshot" />
       </div>
     </template>
   </main>

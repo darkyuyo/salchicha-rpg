@@ -105,6 +105,8 @@ export class Game {
     this.state = {
       ...this.state,
       enemies: Object.fromEntries(this.options.liveEnemies().map((enemy) => [enemy.id, enemy])),
+      boss: null,
+      bossArmed: true,
       lastEnemyAttackAt: now,
       lastRegenAt: now,
     };

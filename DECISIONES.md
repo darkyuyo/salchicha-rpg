@@ -22,3 +22,12 @@ Detalles que el plan no fijaba. Se eligió siempre la opción más simple.
 - **Topes:** 50 % de reducción de enfriamiento y 60 % de esquivar.
 - **La curación del Clérigo por tests** no tiene límite de tiempo; la XP sí.
 - **Commits:** además del padre y la fecha (2 minutos), se exige la misma rama y que no haya merge. Si la rama quedó igual a su remoto se asume que fue un pull. No cuentan los merges ni `--amend`. Un `git merge --ff-only` local de una rama sin remoto con un único commit de hace menos de 2 minutos es indistinguible de un commit y sí cuenta.
+
+## Fase 3
+
+- **Después de un jefe**, los errores deben bajar de 10 antes de que aparezca otro. Así las habilidades no sirven para invocarlos sin fin.
+- **"Si los errores llegan a cero, cae siempre":** la única excepción es que el último error desaparezca sin corregirse y se haya resuelto menos de la mitad (por ejemplo, al cerrar los archivos). Entonces el jefe se retira sin pagar.
+- **El botín del jefe** sigue el mismo límite de una hora que su XP.
+- **El jefe no se guarda.** Al reabrir VS Code vuelve si sigue habiendo 10 errores, con la vida completa.
+- **Misiones:** la fecha decide las tres, así todas las ventanas coinciden. Cada una da 50 XP, que cuentan para el tope diario.
+- **Fondos:** mazmorra con jefe, taberna durante la siesta y bosque el resto del tiempo.

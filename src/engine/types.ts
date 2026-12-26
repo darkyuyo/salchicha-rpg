@@ -15,6 +15,19 @@ export type AbilitySlot = 'ability' | 'ultimate';
 
 export type EnemyKind = 'slime' | 'goblin';
 
+export const BOSS_KINDS = ['hydra', 'dragon', 'lich'] as const;
+export type BossKind = (typeof BOSS_KINDS)[number];
+
+export interface Boss {
+  kind: BossKind;
+  hp: number;
+  maxHp: number;
+  /** Errors alive when it appeared, and how many of them the player solved. */
+  initial: number;
+  solved: number;
+  lastPulseAt: number;
+}
+
 export interface Enemy {
   id: string;
   /** Irreversible fingerprint of the diagnostic. Never the message or the path. */
@@ -60,6 +73,9 @@ export interface Counters {
   commits: number;
   criticals: number;
   abilities: number;
+  hydras: number;
+  dragons: number;
+  liches: number;
 }
 
 export interface GameState {
@@ -68,9 +84,12 @@ export interface GameState {
   activeClass: ClassId | null;
   classes: Partial<Record<ClassId, ClassProgress>>;
   sleepUntil: number | null;
-  daily: { date: string; xp: number };
+  /** `start` keeps the counters at the first moment of the day; `quests`, the finished ones. */
+  daily: { date: string; xp: number; start: Counters; quests: string[] };
+  /** Achievement id -> moment when it was earned. */
+  achievements: Record<string, number>;
   /** Last time each rate-limited reward was paid. */
-  limits: { save: number; test: number; commit: number };
+  limits: { save: number; test: number; commit: number; boss: number };
   /** Diagnostic hash -> moment when it can pay XP again. */
   recentHashes: Record<string, number>;
   counters: Counters;
@@ -80,6 +99,10 @@ export interface GameState {
   log: LogEntry[];
   /** Live enemies mirror the editor's diagnostics, so they are not persisted. */
   enemies: Record<string, Enemy>;
+  /** Like the enemies, the boss is not persisted. */
+  boss: Boss | null;
+  /** After a boss, the errors must drop below ten before another one may come. */
+  bossArmed: boolean;
   lastEnemyAttackAt: number;
   lastRegenAt: number;
 }
@@ -115,6 +138,12 @@ export type Effect =
   | { type: 'loot'; itemId: string; rarity: Rarity }
   | { type: 'dodge' }
   | { type: 'ability'; classId: ClassId; slot: AbilitySlot }
+  | { type: 'bossSpawn'; kind: BossKind }
+  | { type: 'bossHit'; kind: BossKind; damage: number }
+  | { type: 'bossDown'; kind: BossKind }
+  | { type: 'bossFlee'; kind: BossKind }
+  | { type: 'quest'; id: string }
+  | { type: 'achievement'; id: string }
   | { type: 'sleep' }
   | { type: 'wake' };
 

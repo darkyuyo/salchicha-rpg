@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { abilityBlock } from '../engine/abilities';
 import { CLASSES } from '../engine/classes';
 import { DiagnosticsTracker } from '../engine/diagnostics';
+import { BOSS_NAMES } from '../engine/flavor';
 import { DEFAULT_DAILY_XP_CAP, maxHp } from '../engine/progression';
 import { systemRng } from '../engine/rng';
 import { CLASS_IDS, type AbilitySlot, type Effect, type GameEvent } from '../engine/types';
@@ -62,10 +63,15 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
   function refresh(effects: Effect[]): void {
     panel.post(message(effects));
     updateStatus();
-    const levelUp = effects.findLast((effect) => effect.type === 'levelUp');
-    if (levelUp && settings().get('notifications', true)) {
-      void vscode.window.showInformationMessage(`¡${current.state.dog?.name ?? 'Tu perro'} llegó al nivel ${levelUp.level}!`);
-    }
+    if (!settings().get('notifications', true)) return;
+    const name = current.state.dog?.name ?? 'Tu perro';
+    const news = effects.flatMap((effect) => {
+      if (effect.type === 'levelUp') return [`¡${name} llegó al nivel ${effect.level}!`];
+      if (effect.type === 'bossSpawn') return [`¡Aparece ${BOSS_NAMES[effect.kind]}!`];
+      if (effect.type === 'bossDown') return [`¡${name} venció a ${BOSS_NAMES[effect.kind]}!`];
+      return [];
+    });
+    if (news.length > 0) void vscode.window.showInformationMessage(news.join(' '));
   }
 
   function updateStatus(): void {
@@ -95,10 +101,10 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
   }
 
   function useAbility(slot: AbilitySlot): void {
-    const { activeClass, classes, sleepUntil, enemies } = current.state;
+    const { activeClass, classes, sleepUntil, enemies, boss } = current.state;
     const progress = activeClass && classes[activeClass];
     if (!activeClass || !progress) return void vscode.commands.executeCommand(`${VIEW_ID}.focus`);
-    const scene = { now: Date.now(), asleep: sleepUntil !== null, hasTarget: Object.keys(enemies).length > 0 };
+    const scene = { now: Date.now(), asleep: sleepUntil !== null, hasTarget: boss !== null || Object.keys(enemies).length > 0 };
     const reason = abilityBlock(activeClass, progress, slot, scene);
     if (reason) void vscode.window.setStatusBarMessage(`${CLASSES[activeClass][slot].name}: ${reason}`, 4000);
     else play({ type: 'USE_ABILITY', slot });

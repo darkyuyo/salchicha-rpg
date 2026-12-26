@@ -2,7 +2,7 @@ import assert from 'node:assert';
 import { CLASSES } from '../../src/engine/classes';
 import { ITEMS } from '../../src/engine/items';
 import { maxHp } from '../../src/engine/progression';
-import { CLASS_IDS } from '../../src/engine/types';
+import { BOSS_KINDS, CLASS_IDS } from '../../src/engine/types';
 import { Sim } from '../unit/helpers';
 import { createInitialState } from '../../src/engine/state';
 import { openBrowser, Panel, THEMES } from './harness';
@@ -44,6 +44,42 @@ try {
     await check(panel, `${theme} main`);
     await page.close();
   }));
+  await Promise.all(BOSS_KINDS.map(async (kind, i) => {
+    const sim = new Sim((['warrior', 'warlock', 'mage'] as const)[i]!);
+    sim.ctx.now = Date.now();
+    sim.ctx.rng = { next: () => (i + 0.5) / 3 };
+    const ids = Array.from({ length: 12 }, (_, n) => ({ id: `b${n}`, hash: `b${n}`, kind: 'goblin' as const }));
+    sim.state.daily.quests = [];
+    const effects = sim.send(...ids.map((enemy) => ({ type: 'ENEMY_SPAWNED' as const, enemy })));
+    assert.equal(sim.state.boss?.kind, kind);
+    const panel = await Panel.open(browser, sim, Object.keys(THEMES)[i]!);
+    await panel.page.waitForTimeout(400);
+    await panel.push(effects);
+    await panel.push(sim.roll(12).send({ type: 'ENEMY_DEFEATED', id: 'b0' }));
+    await panel.page.waitForTimeout(4600);
+    await panel.shot(`boss-${kind}`);
+    await check(panel, kind);
+    await panel.page.getByRole('tab', { name: 'Misiones' }).click();
+    await panel.page.waitForTimeout(150);
+    await panel.shot(`quests-${kind}`);
+    await check(panel, `${kind} quests`);
+    await panel.page.close();
+  }));
+  {
+    const sim = new Sim('cleric');
+    sim.ctx.now = Date.now();
+    sim.hero.hp = 1;
+    sim.roll(1).fight();
+    const panel = await Panel.open(browser, sim, 'dark', { reducedMotion: true });
+    await panel.page.waitForTimeout(400);
+    await panel.shot('sleep');
+    // With reduced motion two moments must look exactly the same.
+    const before = await panel.page.locator('.scene').screenshot();
+    await panel.page.waitForTimeout(700);
+    assert.ok(before.equals(await panel.page.locator('.scene').screenshot()), 'reduced motion');
+    await check(panel, 'sleep');
+    await panel.page.close();
+  }
   await Promise.all(CLASS_IDS.map(async (classId, i) => {
     const theme = Object.keys(THEMES)[i % 3]!;
     const sim = new Sim(classId);

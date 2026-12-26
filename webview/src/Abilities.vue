@@ -13,7 +13,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
 
 const buttons = computed(() => (['ability', 'ultimate'] as AbilitySlot[]).map((slot) => {
   const { state, enemyTotal, owner } = props.snapshot;
-  const scene = { now: now.value, asleep: state.sleepUntil !== null, hasTarget: enemyTotal > 0 };
+  const scene = { now: now.value, asleep: state.sleepUntil !== null, hasTarget: state.boss !== null || enemyTotal > 0 };
   const block = owner ? abilityBlock(props.classId, state.classes[props.classId]!, slot, scene) : 'En otra ventana';
   return { slot, block, ...CLASSES[props.classId][slot] };
 }));

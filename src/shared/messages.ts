@@ -3,7 +3,7 @@ import { CLASS_IDS, COATS, GEAR_SLOTS, type Effect, type EnemyKind, type GameEve
 
 /** What the panel needs to draw. Hashes and other internals never leave the host. */
 export interface Snapshot {
-  state: Omit<GameState, 'recentHashes' | 'enemies'>;
+  state: Omit<GameState, 'recentHashes' | 'enemies' | 'bossArmed'>;
   enemies: { id: string; kind: EnemyKind }[];
   enemyTotal: number;
   /** False when another window is the one that earns progress. */
@@ -23,7 +23,7 @@ const MAX_ENEMIES_SENT = 8;
 const MAX_EFFECTS_SENT = 24;
 
 export function toSnapshot(state: GameState, owner: boolean, animations: boolean): Snapshot {
-  const { recentHashes: _hashes, enemies, ...visible } = state;
+  const { recentHashes: _hashes, bossArmed: _armed, enemies, ...visible } = state;
   const all = Object.values(enemies);
   return {
     state: visible,

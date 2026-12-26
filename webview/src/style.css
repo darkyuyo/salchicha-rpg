@@ -80,3 +80,11 @@ ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .item small, .choice small { color: inherit; opacity: 0.85; }
 .icon { width: 40px; height: 40px; flex: none; }
 .common { --rarity: #8d8d8d; } .uncommon { --rarity: #4f9f4a; } .rare { --rarity: #3f7fe0; } .epic { --rarity: #a05be0; } .legendary { --rarity: #e08a20; }
+
+.quests { margin-top: 6px; }
+.quests .meter-text { gap: 10px; color: var(--muted); }
+.quests .meter-text span:last-child { white-space: nowrap; }
+.achievement { display: flex; gap: 8px; }
+.achievement:not(.earned) { color: var(--muted); }
+.mark { width: 1em; flex: none; }
+.earned .mark { color: var(--vscode-charts-yellow, #bd8728); }

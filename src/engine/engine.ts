@@ -1,13 +1,16 @@
+import { ACHIEVEMENTS } from './achievements';
 import { abilityBlock, BUFF_MS, cooldownFor } from './abilities';
 import { CLASSES, SUBCLASS_LEVEL } from './classes';
-import { COMMIT_LINES, DODGE_LINES, ENEMY_NAMES, FLEE_LINES, HURT_LINES, REPEAT_LINES, ROLL_LINES, TEST_LINES } from './flavor';
+import { BOSS_ARRIVES, BOSS_NAMES, COMMIT_LINES, DODGE_LINES, ENEMY_NAMES, FLEE_LINES, HURT_LINES, REPEAT_LINES, ROLL_LINES, TEST_LINES } from './flavor';
 import { findItem, RARITY_NAMES, rollItem } from './items';
 import { collectMods, type Mods } from './mods';
 import { MAX_LEVEL, mainModifier, maxHp, newClassProgress, xpForNextLevel } from './progression';
+import { QUEST_XP, questProgress, questsFor } from './quests';
 import { pick, rollDie } from './rng';
 import { TALENTS } from './talents';
+import { BOSS_KINDS } from './types';
 import type {
-  AbilitySlot, Buffs, ClassId, ClassProgress, Effect, EngineContext, EngineResult, EnemyKind, GameEvent, GameState, Rarity, RollQuality,
+  AbilitySlot, BossKind, Buffs, Counters, ClassId, ClassProgress, Effect, EngineContext, EngineResult, EnemyKind, GameEvent, GameState, Rarity, RollQuality,
 } from './types';
 
 export const MINUTE = 60_000;
@@ -17,9 +20,15 @@ export const ENEMY_ATTACK_MS = MINUTE;
 const REGEN_MS = MINUTE;
 const LOG_LIMIT = 40;
 
-export const BASE_XP = { save: 5, slime: 10, goblin: 25, test: 40, commit: 50 } as const;
+export const BASE_XP = { save: 5, slime: 10, goblin: 25, test: 40, commit: 50, boss: 200 } as const;
 export const TEST_LIMIT_MS = 10 * MINUTE;
 export const COMMIT_LIMIT_MS = 5 * MINUTE;
+export const BOSS_LIMIT_MS = 60 * MINUTE;
+export const BOSS_ERRORS = 10;
+export const BOSS_HP_PER_ERROR = 20;
+const BOSS_PULSE_MS = 5_000;
+const BOSS_DAMAGE = 3;
+const BOSS_COUNTER = { hydra: 'hydras', dragon: 'dragons', lich: 'liches' } as const satisfies Record<BossKind, keyof Counters>;
 const LOOT_CHANCE = 0.1;
 const DUPLICATE_XP = 15;
 const MAX_DODGE = 0.6;
@@ -65,7 +74,7 @@ class Turn {
   /** Clears expired data: naps, the daily counter and the anti-farming list. */
   housekeeping(): void {
     const { state, ctx } = this;
-    if (state.daily.date !== ctx.today) state.daily = { date: ctx.today, xp: 0 };
+    if (state.daily.date !== ctx.today) state.daily = { date: ctx.today, xp: 0, start: { ...state.counters }, quests: [] };
     for (const [hash, until] of Object.entries(state.recentHashes)) {
       if (until <= ctx.now) delete state.recentHashes[hash];
     }
@@ -125,6 +134,80 @@ class Turn {
     }
     if (progress.level >= MAX_LEVEL) progress.xp = 0;
     return gained;
+  }
+
+  private get errors(): number {
+    let count = 0;
+    for (const id in this.state.enemies) if (this.state.enemies[id]?.kind === 'goblin') count++;
+    return count;
+  }
+
+  private hitBoss(amount: number): void {
+    const { state, hero } = this;
+    const { boss } = state;
+    if (!boss || !hero) return;
+    const damage = Math.max(1, Math.round(amount * (1 + hero.mods.bossDamage)));
+    boss.hp = Math.max(0, boss.hp - damage);
+    this.effects.push({ type: 'bossHit', kind: boss.kind, damage });
+    if (boss.hp === 0) this.fellBoss();
+  }
+
+  private fellBoss(): void {
+    const { state, ctx } = this;
+    const { boss } = state;
+    if (!boss) return;
+    state.boss = null;
+    state.counters[BOSS_COUNTER[boss.kind]]++;
+    this.effects.push({ type: 'bossDown', kind: boss.kind });
+    const name = capitalize(BOSS_NAMES[boss.kind]);
+    if (ctx.now - state.limits.boss < BOSS_LIMIT_MS) {
+      this.log(`${name} cae otra vez. Ya había pagado hace poco.`);
+      return;
+    }
+    state.limits.boss = ctx.now;
+    this.log(`¡${name} cae! ${this.dogName} posa para la foto. +${this.gainXp(BASE_XP.boss)} XP.`);
+    this.drop('rare');
+  }
+
+  /** With no errors left the boss always falls, unless they were mostly swept under the rug. */
+  private checkBossEnd(solved: boolean): void {
+    const { boss } = this.state;
+    if (!boss || this.errors > 0) return;
+    if (solved || boss.solved * 2 >= boss.initial) {
+      this.fellBoss();
+      return;
+    }
+    this.state.boss = null;
+    this.effects.push({ type: 'bossFlee', kind: boss.kind });
+    this.log(`${capitalize(BOSS_NAMES[boss.kind])} se queda sin público y se retira. Sin XP.`);
+  }
+
+  /** Runs once after every batch, when the final number of errors is known. */
+  finish(): void {
+    const { state, ctx } = this;
+    if (!this.hero) return;
+    const { errors } = this;
+    if (errors < BOSS_ERRORS) state.bossArmed = true;
+    else if (!state.boss && state.bossArmed) {
+      const kind = pick(ctx.rng, BOSS_KINDS);
+      const hp = BOSS_HP_PER_ERROR * errors;
+      state.boss = { kind, hp, maxHp: hp, initial: errors, solved: 0, lastPulseAt: ctx.now };
+      state.bossArmed = false;
+      this.effects.push({ type: 'bossSpawn', kind });
+      this.log(`¡Aparece ${BOSS_NAMES[kind]}! ${BOSS_ARRIVES[kind]}`);
+    }
+    for (const quest of questsFor(state.daily.date)) {
+      if (state.daily.quests.includes(quest.id) || questProgress(state, quest) < quest.goal) continue;
+      state.daily.quests.push(quest.id);
+      this.effects.push({ type: 'quest', id: quest.id });
+      this.log(`Misión cumplida: ${quest.name}. +${this.gainXp(QUEST_XP)} XP.`);
+    }
+    for (const { id, name, done } of ACHIEVEMENTS) {
+      if (state.achievements[id] !== undefined || !done(state)) continue;
+      state.achievements[id] = ctx.now;
+      this.effects.push({ type: 'achievement', id });
+      this.log(`Logro: ${name}.`);
+    }
   }
 
   roll(hero: NonNullable<Turn['hero']>): { nat: number; total: number; quality: RollQuality } {
@@ -225,10 +308,12 @@ class Turn {
         delete state.enemies[event.id];
         this.effects.push({ type: 'flee', enemyId: enemy.id, kind: enemy.kind });
         this.log(`${capitalize(pick(ctx.rng, ENEMY_NAMES[enemy.kind]))} ${pick(ctx.rng, FLEE_LINES)}`);
+        this.checkBossEnd(false);
         return;
       }
       case 'ENEMY_DEFEATED':
         this.defeat(event.id);
+        this.checkBossEnd(true);
         return;
       case 'TICK':
         this.tick(event.active);
@@ -275,7 +360,8 @@ class Turn {
     const { state, ctx, hero } = this;
     if (!hero) return;
     const { classId, progress } = hero;
-    const hasTarget = Object.keys(state.enemies).length > 0;
+    const hasTarget = state.boss !== null || Object.keys(state.enemies).length > 0;
+    const power = this.power(hero);
     if (abilityBlock(classId, progress, slot, { now: ctx.now, asleep: this.asleep, hasTarget })) return;
     progress.cooldowns[slot] = ctx.now + cooldownFor(classId, progress, slot);
     state.counters.abilities++;
@@ -286,15 +372,19 @@ class Turn {
     switch (`${classId}.${slot}` as const) {
       case 'warrior.ability':
         this.weaken(0.25);
+        this.hitBoss(power * 1.5);
         return;
       case 'warrior.ultimate':
         state.buffs.warCry = until;
         return;
       case 'mage.ability':
-        this.weaken(1, 1);
+        // A boss takes the whole blast.
+        if (state.boss) this.hitBoss(power * 3);
+        else this.weaken(1, 1);
         return;
       case 'mage.ultimate':
         this.weaken(0.5);
+        this.hitBoss(power * 2.5);
         return;
       case 'warlock.ability':
         state.buffs.imp = until;
@@ -307,6 +397,7 @@ class Turn {
           this.effects.push({ type: 'hurt', amount: price });
         }
         this.weaken(0.75);
+        this.hitBoss(power * 5);
         return;
       }
       case 'rogue.ability':
@@ -330,11 +421,14 @@ class Turn {
     const enemy = state.enemies[id];
     if (!enemy || !hero) return;
     delete state.enemies[id];
+    const boss = enemy.kind === 'goblin' ? state.boss : null;
+    if (boss) boss.solved++;
     const name = pick(ctx.rng, ENEMY_NAMES[enemy.kind]);
 
     if (state.recentHashes[enemy.hash] !== undefined) {
       this.effects.push({ type: 'attack', enemyId: id, kind: enemy.kind, damage: 1, quality: 'normal' });
       this.log(`${capitalize(name)} ${pick(ctx.rng, REPEAT_LINES)}`);
+      if (boss) this.hitBoss(BOSS_HP_PER_ERROR);
       return;
     }
     state.recentHashes[enemy.hash] = ctx.now + HASH_COOLDOWN_MS;
@@ -348,12 +442,25 @@ class Turn {
     const gained = this.gainXp(BASE_XP[enemy.kind] * XP_BY_QUALITY[roll.quality] * bonus);
     this.log(`d20: ${roll.nat} (total ${roll.total}). ${this.dogName} ${CLASSES[hero.classId].attackVerb} ${name}. ${pick(ctx.rng, ROLL_LINES[roll.quality])} +${gained} XP.`);
     if (roll.quality === 'fumble') this.hurt(2);
+    if (boss) this.hitBoss(BOSS_HP_PER_ERROR + damage);
     if (roll.quality === 'critical' || ctx.rng.next() < LOOT_CHANCE + hero.mods.loot) this.drop();
+  }
+
+  /** Curses and the imp keep hurting the boss while the user works. */
+  private pulse(active: boolean): void {
+    const { state, ctx, hero } = this;
+    const { boss } = state;
+    if (!boss || !hero || ctx.now - boss.lastPulseAt < BOSS_PULSE_MS) return;
+    boss.lastPulseAt = ctx.now;
+    if (!active || this.asleep) return;
+    const strength = hero.mods.bossDot * 0.1 + (this.buff('imp') ? 0.4 * (1 + hero.mods.imp) : 0);
+    if (strength > 0) this.hitBoss(this.power(hero) * strength);
   }
 
   private tick(active: boolean): void {
     const { state, ctx } = this;
     const enemies = Object.values(state.enemies);
+    this.pulse(active);
     if (enemies.length === 0) {
       if (ctx.now - state.lastRegenAt >= REGEN_MS) {
         state.lastRegenAt = ctx.now;
@@ -373,7 +480,7 @@ class Turn {
       this.log(`${this.dogName} ${pick(ctx.rng, DODGE_LINES)}.`);
       return;
     }
-    const amount = ENEMY_DAMAGE[enemies.some((e) => e.kind === 'goblin') ? 'goblin' : 'slime'];
+    const amount = state.boss ? BOSS_DAMAGE : ENEMY_DAMAGE[enemies.some((e) => e.kind === 'goblin') ? 'goblin' : 'slime'];
     this.log(`${pick(ctx.rng, HURT_LINES)}: −${amount} de vida.`);
     this.hurt(amount);
   }
@@ -386,5 +493,6 @@ export function applyEvents(state: GameState, events: readonly GameEvent[], ctx:
   const turn = new Turn(structuredClone(state), ctx);
   turn.housekeeping();
   for (const event of events) turn.apply(event);
+  turn.finish();
   return { state: turn.state, effects: turn.effects };
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { CLASSES } from '../../src/engine/classes';
+import { BOSS_NAMES } from '../../src/engine/flavor';
 import { MAX_LEVEL, maxHp, xpForNextLevel } from '../../src/engine/progression';
 import { CLASS_IDS, type ClassId } from '../../src/engine/types';
 import type { HostMessage } from '../../src/shared/messages';
@@ -13,12 +14,14 @@ const props = defineProps<{ message: HostMessage; classId: ClassId }>();
 const state = computed(() => props.message.snapshot.state);
 const progress = computed(() => state.value.classes[props.classId]!);
 const top = computed(() => progress.value.level >= MAX_LEVEL);
+const bossName = computed(() => (state.value.boss ? BOSS_NAMES[state.value.boss.kind].replace(/^(la|el) /, '') : ''));
 const log = computed(() => [...state.value.log].reverse());
 const switchTo = (event: Event): void => act({ type: 'SWITCH_CLASS', classId: (event.target as HTMLSelectElement).value as ClassId });
 </script>
 
 <template>
   <SceneView :message="message" />
+  <Meter v-if="state.boss" :label="bossName" kind="boss" :value="state.boss.hp" :max="state.boss.maxHp" />
   <header class="hero">
     <h1>{{ state.dog?.name }}</h1>
     <span class="level">Nivel {{ progress.level }}</span>

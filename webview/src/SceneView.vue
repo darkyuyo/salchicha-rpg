@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { CLASSES } from '../../src/engine/classes';
+import { BOSS_NAMES } from '../../src/engine/flavor';
 import type { HostMessage } from '../../src/shared/messages';
 import { animate, reducedMotion } from './motion';
 import { Scene, SCENE_H } from './scene';
@@ -20,6 +21,7 @@ const label = computed(() => {
   const { state, enemyTotal } = props.message.snapshot;
   const who = `${state.dog?.name ?? 'Tu perro'}, ${state.activeClass ? CLASSES[state.activeClass].name : ''}`;
   if (state.sleepUntil !== null) return `${who}, durmiendo`;
+  if (state.boss) return `${who}, frente a ${BOSS_NAMES[state.boss.kind]}`;
   return enemyTotal === 0 ? `${who}, sin enemigos a la vista` : `${who}, frente a ${enemyTotal} ${enemyTotal === 1 ? 'enemigo' : 'enemigos'}`;
 });
 

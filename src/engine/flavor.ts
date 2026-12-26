@@ -1,9 +1,16 @@
-import type { EnemyKind, RollQuality } from './types';
+import type { BossKind, EnemyKind, RollQuality } from './types';
 
 /** Texts never include anything taken from the user's code. */
 export const ENEMY_NAMES: Record<EnemyKind, readonly string[]> = {
   slime: ['un slime de Variable Sin Usar', 'un slime pegajoso', 'un slime de Import Olvidado', 'un slime quejumbroso', 'un slime con opiniones de estilo'],
   goblin: ['un goblin del Punto y Coma', 'un goblin de Tipos', 'un goblin de Paréntesis Huérfano', 'un goblin con casco prestado', 'un goblin de Undefined'],
+};
+
+export const BOSS_NAMES: Record<BossKind, string> = { hydra: 'la Hidra de Dependencias', dragon: 'el Dragón Legacy', lich: 'el Liche del Null' };
+export const BOSS_ARRIVES: Record<BossKind, string> = {
+  hydra: 'Por cada paquete que actualizas le salen dos cabezas.',
+  dragon: 'Nadie sabe quién lo escribió. Nadie se atreve a borrarlo.',
+  lich: 'Busca tu alma y encuentra undefined.',
 };
 
 export const ROLL_LINES: Record<RollQuality, readonly string[]> = {

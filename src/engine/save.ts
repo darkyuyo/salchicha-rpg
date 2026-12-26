@@ -1,6 +1,8 @@
 import { CLASSES, SUBCLASS_LEVEL } from './classes';
+import { ACHIEVEMENTS } from './achievements';
 import { findItem } from './items';
 import { MAX_LEVEL, maxHp, newClassProgress, xpForNextLevel } from './progression';
+import { QUESTS } from './quests';
 import { createInitialState, SAVE_VERSION } from './state';
 import { TALENTS } from './talents';
 import { CLASS_IDS, COATS, GEAR_SLOTS, type ClassId, type ClassProgress, type GameState } from './types';
@@ -25,6 +27,17 @@ export const migrations: Record<number, (save: Json) => Json> = {
     inventory: [],
     buffs: { warCry: 0, imp: 0, vanish: 0, sureCrit: 0 },
   }),
+  // Version 3 added bosses, quests and achievements.
+  2: (save) => {
+    const counters = { hydras: 0, dragons: 0, liches: 0, ...object(save['counters'], 'contadores') };
+    return {
+      ...save,
+      counters,
+      limits: { boss: 0, ...object(save['limits'], 'límites') },
+      daily: { ...object(save['daily'], 'progreso diario'), start: counters, quests: [] },
+      achievements: {},
+    };
+  },
 };
 
 class InvalidSave extends Error {}
@@ -102,7 +115,14 @@ function parseCurrent(raw: Json): GameState {
   if (state.activeClass && !state.classes[state.activeClass]) fail('falta el progreso de la clase activa');
   state.sleepUntil = raw['sleepUntil'] === null ? null : number(raw['sleepUntil'], 'siesta');
   const daily = object(raw['daily'], 'progreso diario');
-  state.daily = { date: string(daily['date'], 'fecha', 10), xp: number(daily['xp'], 'xp diaria') };
+  state.daily = {
+    date: string(daily['date'], 'fecha', 10), xp: number(daily['xp'], 'xp diaria'),
+    start: numbers(daily['start'], state.daily.start, 'contadores del día'),
+    quests: list(daily['quests'], 'misiones', 50, (id) => oneOf(id, QUESTS.map((quest) => quest.id), 'misión')),
+  };
+  for (const [id, at] of Object.entries(object(raw['achievements'], 'logros'))) {
+    state.achievements[oneOf(id, ACHIEVEMENTS.map((entry) => entry.id), 'logro')] = number(at, 'logros');
+  }
   state.limits = numbers(raw['limits'], state.limits, 'límites');
   state.counters = numbers(raw['counters'], state.counters, 'contadores');
   for (const [hash, until] of Object.entries(object(raw['recentHashes'], 'antitrampa'))) {
@@ -131,6 +151,6 @@ export function parseSave(text: string): ParseResult {
 }
 
 export function serializeSave(state: GameState): string {
-  const { enemies: _enemies, lastEnemyAttackAt: _attack, lastRegenAt: _regen, ...saved } = state;
+  const { enemies: _enemies, lastEnemyAttackAt: _attack, lastRegenAt: _regen, boss: _boss, bossArmed: _armed, ...saved } = state;
   return JSON.stringify(saved, null, 2);
 }

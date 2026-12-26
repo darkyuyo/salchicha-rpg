@@ -1,5 +1,5 @@
 import { bodyExtra } from '../../src/engine/progression';
-import type { Effect, EnemyKind } from '../../src/engine/types';
+import type { BossKind, Effect, EnemyKind } from '../../src/engine/types';
 import { ANIMATIONS, type Animation, type DogLook } from '../../src/shared/dog';
 import type { Snapshot } from '../../src/shared/messages';
 import { drawDog, drawSprite, drawText, spriteSize, type Ctx } from './sprites';
@@ -16,7 +16,8 @@ interface Puff { x: number; y: number; age: number }
 
 /** Frames that each effect keeps the stage before the next one starts. */
 const LENGTH: Record<Effect['type'], number> = {
-  spawn: 4, roll: 13, attack: 9, flee: 7, hurt: 5, heal: 5, xp: 5, levelUp: 18, loot: 14, dodge: 5, ability: 12, sleep: 4, wake: 4,
+  spawn: 1, roll: 13, attack: 9, flee: 3, hurt: 5, heal: 5, xp: 5, levelUp: 18, loot: 14, dodge: 5, ability: 12, sleep: 4,
+  bossSpawn: 12, bossHit: 6, bossDown: 20, bossFlee: 10, quest: 10, achievement: 10, wake: 4,
 };
 const MAX_QUEUE = 16;
 
@@ -37,6 +38,8 @@ export class Scene {
   private puffs: Puff[] = [];
   private pose: { animation: Animation; age: number; speed: number } | null = null;
   private roll: { nat: number; age: number } | null = null;
+  /** The boss on stage, which may outlive the real one until its fall is told. */
+  private boss: { kind: BossKind; age: number; shake: number } | null = null;
   private scroll = 0;
   private clock = 0;
 
@@ -77,12 +80,17 @@ export class Scene {
       this.playing.age++;
       if (this.playing.effect.type === 'attack' && this.playing.age === 4) this.strike(this.playing.effect);
       if (this.playing.age >= LENGTH[this.playing.effect.type]) {
+        if (this.playing.effect.type === 'bossDown') this.boss = null;
         this.playing = null;
         if (this.queue.length === 0) this.settle();
       }
     }
     if (this.pose && ++this.pose.age >= ANIMATIONS[this.pose.animation] * this.pose.speed) this.pose = null;
     if (this.pose?.animation === 'walk') this.scroll++;
+    if (this.boss) {
+      this.boss.age++;
+      this.boss.shake = Math.max(0, this.boss.shake - 1);
+    }
     if (this.roll && ++this.roll.age > 26) this.roll = null;
     this.floats = this.floats.filter((item) => ++item.age < 16);
     this.puffs = this.puffs.filter((item) => ++item.age < 6);
@@ -93,7 +101,9 @@ export class Scene {
     const { snapshot, width, clock } = this;
     ctx.clearRect(0, 0, width, SCENE_H);
     if (!snapshot) return;
-    for (let x = -(this.scroll % BG_W); x < width; x += BG_W) drawSprite(ctx, 'bg.forest', x, 0);
+    const place = this.boss ? 'dungeon' : snapshot.state.sleepUntil !== null ? 'tavern' : 'forest';
+    for (let x = -(this.scroll % BG_W); x < width; x += BG_W) drawSprite(ctx, `bg.${place}`, x, 0);
+    this.drawBoss(ctx);
     this.actors.forEach((actor, i) => {
       const name = `${actor.kind}.${Math.floor(clock / 5 + i) % 2}`;
       const { w, h } = spriteSize(name);
@@ -145,6 +155,24 @@ export class Scene {
     }
   }
 
+  private drawBoss(ctx: Ctx): void {
+    const { boss, width, clock } = this;
+    if (!boss) return;
+    const name = `${boss.kind}.${Math.floor(clock / 6) % 2}`;
+    const { w, h } = spriteSize(name);
+    const falling = this.playing?.effect.type === 'bossDown' ? this.playing.age : 0;
+    const entering = Math.max(0, 8 - boss.age) * 6;
+    const x = width - w + entering + (boss.shake % 2 ? 2 : 0);
+    ctx.save();
+    // The floor hides the part that sinks.
+    ctx.beginPath();
+    ctx.rect(0, 0, width, FLOOR + 1);
+    ctx.clip();
+    drawSprite(ctx, name, x, FLOOR - h + 1 + falling * 2);
+    ctx.restore();
+    if (falling > 0) for (let i = 0; i < 4; i++) drawSprite(ctx, `poof.${(falling + i) % 2}`, width - w + ((i * 19 + falling * 5) % 38), FLOOR - 14 - ((i * 7) % 16));
+  }
+
   private drawAbility(ctx: Ctx, { classId, slot }: Extract<Effect, { type: 'ability' }>, age: number): void {
     const { width } = this;
     const at = (i: number): number => DOG_ROOM - 6 + ((i * 17) % Math.max(20, width - DOG_ROOM));
@@ -160,13 +188,14 @@ export class Scene {
   }
 
   private get slots(): number {
+    if (this.boss) return 1;
     return Math.max(1, Math.floor((this.width - DOG_ROOM) / 22));
   }
 
   private enter(id: string, kind: EnemyKind): void {
     const taken = new Set(this.actors.map((actor) => actor.x));
     for (let i = 0; i < this.slots; i++) {
-      const x = this.width - 24 - i * 23;
+      const x = this.boss ? Math.max(DOG_ROOM - 8, this.width - 72) : this.width - 24 - i * 23;
       if (taken.has(x)) continue;
       this.actors.push({ id, kind, x, hop: 4 });
       return;
@@ -184,6 +213,11 @@ export class Scene {
   private settle(): void {
     const { snapshot } = this;
     if (!snapshot) return;
+    const kind = snapshot.state.boss?.kind;
+    if ((kind ?? null) !== (this.boss?.kind ?? null)) {
+      this.boss = kind ? { kind, age: 8, shake: 0 } : null;
+      this.actors = [];
+    }
     const alive = new Set(snapshot.enemies.map(({ id }) => id));
     this.actors = this.actors.filter(({ id, x }) => alive.has(id) && x >= DOG_ROOM - 8 && x <= this.width - 20);
     for (const { id, kind } of snapshot.enemies) {
@@ -237,6 +271,26 @@ export class Scene {
         this.float('-0', 34, DOG_Y);
         break;
       case 'loot':
+        break;
+      case 'bossSpawn':
+        this.actors = [];
+        this.boss = { kind: effect.kind, age: 0, shake: 0 };
+        break;
+      case 'bossHit':
+        if (this.boss) this.boss.shake = 6;
+        this.float(String(effect.damage), this.width - 30, 14);
+        break;
+      case 'bossDown':
+        this.actors = [];
+        this.boss ??= { kind: effect.kind, age: 8, shake: 0 };
+        break;
+      case 'bossFlee':
+        this.boss = null;
+        this.actors = [];
+        break;
+      case 'quest':
+      case 'achievement':
+        this.act('levelUp', 1);
         break;
       case 'levelUp':
         this.act('levelUp', 2);
