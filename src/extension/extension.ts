@@ -1,0 +1,141 @@
+import { randomUUID } from 'node:crypto';
+import * as vscode from 'vscode';
+import { CLASSES } from '../engine/classes';
+import { DiagnosticsTracker } from '../engine/diagnostics';
+import { DEFAULT_DAILY_XP_CAP, maxHp } from '../engine/progression';
+import { systemRng } from '../engine/rng';
+import { CLASS_IDS, type Effect, type GameEvent } from '../engine/types';
+import { toSnapshot, trimEffects, type HostMessage } from '../shared/messages';
+import { Game } from './game';
+import { WindowLock } from './lock';
+import { PanelProvider, VIEW_ID } from './panel';
+import { loadSalt, ProblemWatcher } from './problems';
+import { SaveStore } from './store';
+
+const TICK_MS = 1_000;
+const TICKS_PER_SYNC = 2;
+const IDLE_MS = 2 * 60_000;
+
+let game: Game | undefined;
+
+export function activate(context: vscode.ExtensionContext): { game: Game } | undefined {
+  const dir = context.globalStorageUri.fsPath;
+  const id = randomUUID();
+  const settings = () => vscode.workspace.getConfiguration('salchichaRpg');
+  const output = vscode.window.createOutputChannel('Salchicha RPG');
+  const tracker = new DiagnosticsTracker();
+  const store = new SaveStore(dir, id);
+  let lastActivity = 0;
+
+  const status = vscode.window.createStatusBarItem('salchichaRpg.status', vscode.StatusBarAlignment.Right, 50);
+  status.name = 'Salchicha RPG';
+  status.command = 'salchichaRpg.openPanel';
+
+  const current = new Game({
+    store,
+    lock: new WindowLock(dir, id),
+    rng: systemRng,
+    clock: Date.now,
+    dailyXpCap: () => settings().get('dailyXpCap', DEFAULT_DAILY_XP_CAP),
+    liveEnemies: () => tracker.liveEnemies(),
+    onUpdate: (effects) => refresh(effects),
+    onError: (error) => output.appendLine(`No se pudo guardar: ${error instanceof Error ? error.message : 'error desconocido'}`),
+  });
+  game = current;
+
+  const message = (effects: Effect[]): HostMessage => ({
+    type: 'update',
+    snapshot: toSnapshot(current.state, current.owner, settings().get('animations', true)),
+    effects: trimEffects(effects),
+  });
+
+  const play = (event: GameEvent): void => {
+    current.sync(vscode.window.state.focused);
+    if (current.owner) current.dispatch([event]);
+    else void vscode.window.showInformationMessage('Tu perro está jugando en otra ventana. Vuelve a intentarlo en unos segundos.');
+  };
+  const panel = new PanelProvider(context.extensionUri, () => message([]), play);
+
+  function refresh(effects: Effect[]): void {
+    panel.post(message(effects));
+    updateStatus();
+    const levelUp = effects.findLast((effect) => effect.type === 'levelUp');
+    if (levelUp && settings().get('notifications', true)) {
+      void vscode.window.showInformationMessage(`¡${current.state.dog?.name ?? 'Tu perro'} llegó al nivel ${levelUp.level}!`);
+    }
+  }
+
+  function updateStatus(): void {
+    const { dog, activeClass, classes, sleepUntil } = current.state;
+    const progress = activeClass && classes[activeClass];
+    if (!dog || !activeClass || !progress) {
+      status.text = '$(heart) Crea tu salchicha';
+      status.tooltip = 'Abrir Salchicha RPG';
+    } else {
+      const hp = `${progress.hp}/${maxHp(activeClass, progress)}`;
+      status.text = `${sleepUntil === null ? '$(heart)' : '$(debug-pause)'} ${CLASSES[activeClass].name} Nv ${progress.level} · ${hp}`;
+      status.tooltip = `${dog.name}, ${CLASSES[activeClass].name} de nivel ${progress.level}. Vida ${hp}.${sleepUntil === null ? '' : ' Está durmiendo.'}`;
+    }
+    status.accessibilityInformation = { label: `Salchicha RPG: ${status.tooltip}` };
+  }
+
+  async function changeClass(): Promise<void> {
+    if (!current.state.dog) return void vscode.commands.executeCommand(`${VIEW_ID}.focus`);
+    const items = CLASS_IDS.map((classId) => ({
+      classId,
+      label: CLASSES[classId].name,
+      description: `Nivel ${current.state.classes[classId]?.level ?? 1}${classId === current.state.activeClass ? ' (actual)' : ''}`,
+      detail: CLASSES[classId].tagline,
+    }));
+    const choice = await vscode.window.showQuickPick(items, { title: 'Cambiar de clase', placeHolder: 'Cada clase conserva su propio progreso' });
+    if (choice) play({ type: 'SWITCH_CLASS', classId: choice.classId });
+  }
+
+  const active = (): void => void (lastActivity = Date.now());
+  const saving = new Set<string>();
+  context.subscriptions.push(
+    output,
+    status,
+    new ProblemWatcher(tracker, loadSalt(dir), (events) => current.dispatch(events)),
+    vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
+    vscode.commands.registerCommand('salchichaRpg.openPanel', () => vscode.commands.executeCommand(`${VIEW_ID}.focus`)),
+    vscode.commands.registerCommand('salchichaRpg.changeClass', changeClass),
+    vscode.window.onDidChangeTextEditorSelection(active),
+    vscode.workspace.onDidChangeTextDocument(({ document }) => {
+      if (document.uri.scheme !== 'output') active();
+    }),
+    vscode.workspace.onWillSaveTextDocument(({ document }) => {
+      if (document.isDirty) saving.add(document.uri.toString());
+    }),
+    vscode.workspace.onDidSaveTextDocument(({ uri }) => {
+      if (saving.delete(uri.toString())) current.dispatch([{ type: 'FILE_SAVED' }]);
+    }),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('salchichaRpg')) refresh([]);
+    }),
+    vscode.window.onDidChangeWindowState(({ focused }) => current.sync(focused)),
+  );
+
+  let ticks = 0;
+  const timer = setInterval(() => {
+    if (++ticks % TICKS_PER_SYNC === 0) current.sync(vscode.window.state.focused);
+    const now = Date.now();
+    current.dispatch([...tracker.tick(now), { type: 'TICK', active: now - lastActivity < IDLE_MS }]);
+  }, TICK_MS);
+  context.subscriptions.push({ dispose: () => clearInterval(timer) });
+
+  current.sync(vscode.window.state.focused);
+  updateStatus();
+  status.show();
+  if (current.loadStatus === 'recovered') {
+    void vscode.window.showWarningMessage('La partida de Salchicha RPG estaba dañada y se recuperó desde el respaldo.');
+  } else if (current.loadStatus === 'lost') {
+    void vscode.window.showWarningMessage('La partida de Salchicha RPG no se pudo leer. Se guardó una copia y empieza una nueva.');
+  }
+  return context.extensionMode === vscode.ExtensionMode.Test ? { game: current } : undefined;
+}
+
+export function deactivate(): void {
+  game?.dispose();
+  game = undefined;
+}

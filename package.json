@@ -1,0 +1,112 @@
+{
+  "name": "salchicha-rpg",
+  "displayName": "Salchicha RPG",
+  "description": "Un perro salchicha en pixel art que sube de nivel mientras programas y pelea contra los errores de tu código.",
+  "version": "0.1.0",
+  "publisher": "salchicha-rpg",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "rpg",
+    "pixel art",
+    "perro",
+    "salchicha",
+    "gamification"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "salchichaRpg",
+          "title": "Salchicha RPG",
+          "icon": "assets/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "salchichaRpg": [
+        {
+          "type": "webview",
+          "id": "salchichaRpg.panel",
+          "name": "Aventura",
+          "icon": "assets/activity.svg"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "salchichaRpg.openPanel",
+        "title": "Abrir panel",
+        "category": "Salchicha RPG"
+      },
+      {
+        "command": "salchichaRpg.changeClass",
+        "title": "Cambiar de clase",
+        "category": "Salchicha RPG"
+      }
+    ],
+    "configuration": {
+      "title": "Salchicha RPG",
+      "properties": {
+        "salchichaRpg.dailyXpCap": {
+          "type": "integer",
+          "default": 1500,
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Tope de XP que el perro puede ganar por día."
+        },
+        "salchichaRpg.notifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "Mostrar avisos en momentos importantes, como subir de nivel."
+        },
+        "salchichaRpg.animations": {
+          "type": "boolean",
+          "default": true,
+          "description": "Animar la escena. También se respeta la preferencia de movimiento reducido del sistema."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "sprites": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-sprites.ts",
+    "check": "tsc --noEmit -p . && vue-tsc --noEmit -p webview",
+    "build:extension": "node esbuild.mjs",
+    "build:webview": "vite build -c webview/vite.config.ts",
+    "build": "npm run sprites && npm run check && npm run build:extension && npm run build:webview",
+    "test": "vitest run",
+    "test:integration": "node esbuild.mjs --tests && vscode-test",
+    "test:ui": "node esbuild.mjs --ui && node out/ui.mjs",
+    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^26.6.12",
+    "@types/vscode": "^1.93.0",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vscode/test-cli": "^0.0.16",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "mocha": "^12.0.3",
+    "playwright-core": "^1.66.1",
+    "typescript": "5.9",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48",
+    "vue-tsc": "^3.4.5"
+  }
+}

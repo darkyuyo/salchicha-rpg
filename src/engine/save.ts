@@ -1,0 +1,100 @@
+import { MAX_LEVEL, maxHp, xpForNextLevel } from './progression';
+import { createInitialState, SAVE_VERSION } from './state';
+import { CLASS_IDS, COATS, type ClassId, type ClassProgress, type GameState } from './types';
+
+type Json = Record<string, unknown>;
+
+export type ParseResult = { ok: true; state: GameState } | { ok: false; reason: string };
+
+export const NAME_MAX = 20;
+export const cleanName = (name: string): string => name.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, NAME_MAX);
+
+/** migrations[n] turns a version n save into version n + 1. */
+export const migrations: Record<number, (save: Json) => Json> = {};
+
+class InvalidSave extends Error {}
+
+function fail(reason: string): never {
+  throw new InvalidSave(reason);
+}
+
+const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
+const object = (value: unknown, name: string): Json => (isObject(value) ? value : fail(`${name} no es válido`));
+const number = (value: unknown, name: string, min = 0, max = Number.MAX_SAFE_INTEGER): number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : fail(`${name} está fuera de rango`);
+const integer = (value: unknown, name: string, min = 0, max?: number): number =>
+  Number.isInteger(value) ? number(value, name, min, max) : fail(`${name} no es un entero`);
+const string = (value: unknown, name: string, maxLength: number): string =>
+  typeof value === 'string' && value.length <= maxLength ? value : fail(`${name} no es un texto válido`);
+function oneOf<T extends string>(value: unknown, options: readonly T[], name: string): T {
+  return options.includes(value as T) ? (value as T) : fail(`${name} es desconocido`);
+}
+function list<T>(value: unknown, name: string, max: number, parse: (item: unknown) => T): T[] {
+  return Array.isArray(value) && value.length <= max ? value.map(parse) : fail(`${name} no es una lista válida`);
+}
+/** Rebuilds a map of counters or timestamps with exactly the expected keys. */
+function numbers<T extends object>(value: unknown, template: T, name: string): T {
+  const source = object(value, name);
+  return Object.fromEntries(Object.keys(template).map((key) => [key, number(source[key], `${name}.${key}`)])) as T;
+}
+
+function parseProgress(classId: ClassId, value: unknown): ClassProgress {
+  const raw = object(value, classId);
+  const level = integer(raw['level'], 'nivel', 1, MAX_LEVEL);
+  const progress: ClassProgress = {
+    level,
+    xp: level === MAX_LEVEL ? 0 : integer(raw['xp'], 'xp', 0, xpForNextLevel(level) - 1),
+    hp: integer(raw['hp'], 'vida'),
+  };
+  progress.hp = Math.min(progress.hp, maxHp(classId, progress));
+  return progress;
+}
+
+/** Validates field by field and rebuilds the state, so unknown data never gets in. */
+function parseCurrent(raw: Json): GameState {
+  const state = createInitialState();
+  if (raw['dog'] !== null) {
+    const dog = object(raw['dog'], 'perro');
+    const name = cleanName(string(dog['name'], 'nombre', 200));
+    state.dog = { name: name || fail('el nombre está vacío'), coat: oneOf(dog['coat'], COATS, 'pelaje') };
+    state.activeClass = oneOf(raw['activeClass'], CLASS_IDS, 'clase');
+  }
+  for (const [id, value] of Object.entries(object(raw['classes'], 'clases'))) {
+    const classId = oneOf(id, CLASS_IDS, 'clase');
+    state.classes[classId] = parseProgress(classId, value);
+  }
+  if (state.activeClass && !state.classes[state.activeClass]) fail('falta el progreso de la clase activa');
+  state.sleepUntil = raw['sleepUntil'] === null ? null : number(raw['sleepUntil'], 'siesta');
+  const daily = object(raw['daily'], 'progreso diario');
+  state.daily = { date: string(daily['date'], 'fecha', 10), xp: number(daily['xp'], 'xp diaria') };
+  state.limits = numbers(raw['limits'], state.limits, 'límites');
+  state.counters = numbers(raw['counters'], state.counters, 'contadores');
+  for (const [hash, until] of Object.entries(object(raw['recentHashes'], 'antitrampa'))) {
+    if (/^[\w-]{1,64}$/.test(hash)) state.recentHashes[hash] = number(until, 'antitrampa');
+  }
+  state.log = list(raw['log'], 'registro', 100, (item) => {
+    const entry = object(item, 'registro');
+    return { id: integer(entry['id'], 'registro'), at: number(entry['at'], 'registro'), text: string(entry['text'], 'registro', 400) };
+  });
+  return state;
+}
+
+export function parseSave(text: string): ParseResult {
+  try {
+    let raw = object(JSON.parse(text), 'la partida');
+    let version = integer(raw['version'], 'versión', 1);
+    if (version > SAVE_VERSION) return { ok: false, reason: 'la partida es de una versión más nueva de la extensión' };
+    for (; version < SAVE_VERSION; version++) {
+      const migrate = migrations[version] ?? fail(`no hay migración desde la versión ${version}`);
+      raw = { ...migrate(raw), version: version + 1 };
+    }
+    return { ok: true, state: parseCurrent(raw) };
+  } catch (error) {
+    return { ok: false, reason: error instanceof InvalidSave ? error.message : 'el archivo no es un JSON de partida' };
+  }
+}
+
+export function serializeSave(state: GameState): string {
+  const { enemies: _enemies, lastEnemyAttackAt: _attack, lastRegenAt: _regen, ...saved } = state;
+  return JSON.stringify(saved, null, 2);
+}

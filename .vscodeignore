@@ -1,0 +1,9 @@
+**
+!dist/**
+!assets/atlas.png
+!assets/atlas.json
+!assets/activity.svg
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE

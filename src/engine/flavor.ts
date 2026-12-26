@@ -1,0 +1,18 @@
+import type { EnemyKind, RollQuality } from './types';
+
+/** Texts never include anything taken from the user's code. */
+export const ENEMY_NAMES: Record<EnemyKind, readonly string[]> = {
+  slime: ['un slime de Variable Sin Usar', 'un slime pegajoso', 'un slime de Import Olvidado', 'un slime quejumbroso', 'un slime con opiniones de estilo'],
+  goblin: ['un goblin del Punto y Coma', 'un goblin de Tipos', 'un goblin de Paréntesis Huérfano', 'un goblin con casco prestado', 'un goblin de Undefined'],
+};
+
+export const ROLL_LINES: Record<RollQuality, readonly string[]> = {
+  fumble: ['Se pisa las orejas y cae rodando.', 'Tropieza con su propia oreja izquierda.', 'Las patas delanteras y traseras no se pusieron de acuerdo.'],
+  normal: ['Cumplió. Pide galleta igual.', 'Nada elegante, pero sirve.', 'El bug cae más por lástima que por fuerza.'],
+  good: ['¡Golpe digno de sofá prohibido!', 'Hasta el gato aplaudió.', 'Impecable, de hocico a cola.'],
+  critical: ['¡CRÍTICO! Los bardos ladrarán esta hazaña.', '¡CRÍTICO! La cola alcanza velocidad de despegue.', '¡CRÍTICO! Quedó en modo leyenda.'],
+};
+
+export const FLEE_LINES = ['huyó entre los matorrales. Sin XP.', 'se escapó por la gatera. Sin XP.', 'fingió ser un comentario y se fue. Sin XP.'];
+export const REPEAT_LINES = ['ya era cliente frecuente. Sin XP por ahora.', 'olía a conocido. Sin XP por ahora.'];
+export const HURT_LINES = ['Mordisco en la cola', 'Pellizco en la oreja', 'Pisotón en una patita'];

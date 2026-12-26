@@ -1,0 +1,14 @@
+# Decisiones
+
+Detalles que el plan no fijaba. Se eligió siempre la opción más simple.
+
+## Fase 1
+
+- **Archivo abierto** significa que tiene una pestaña. VS Code mantiene documentos cerrados en memoria durante un rato, así que no sirven como señal.
+- **Editado** significa editado dentro de VS Code. Si el archivo cambia en disco (checkout, pull, otra herramienta), el enemigo huye sin dar XP.
+- **XP por debajo de 12 en la tirada:** 100 %. El redondeo es al entero más cercano (un error con 1 natural da 13).
+- **Dos ventanas:** juega la que tiene el foco. La otra le cede el bloqueo en unos 4 segundos; si una ventana se cuelga, el bloqueo vence a los 10.
+- **Los enemigos no se guardan.** Son el reflejo de los diagnósticos actuales y vuelven a nacer al abrir VS Code.
+- **Los hashes de problemas** llevan una sal aleatoria propia de cada equipo, para que no se puedan adivinar.
+- **Sin enemigos** el perro recupera 1 de vida por minuto. Al despertar de la siesta recupera toda la vida.
+- **Bajo el nivel máximo** la XP sobrante pasa al nivel siguiente. En el nivel 20 ya no se gana XP.
