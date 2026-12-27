@@ -1,0 +1,11 @@
+# Cambios
+
+## 1.0.0
+
+- Perro salchicha en pixel art con tres pelajes, cinco clases y cuerpo que se alarga al subir de nivel.
+- Combate con d20 contra los warnings y errores del editor.
+- Habilidades, definitivas, subclases, talentos y 28 objetos visibles sobre el perro.
+- Tres jefes, misiones diarias y 15 logros.
+- XP por guardar, pasar tests y hacer commits.
+- Exportar, importar y reiniciar la partida.
+- Sonidos generados por código y modo concentración.

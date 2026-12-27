@@ -9,6 +9,7 @@ export interface Snapshot {
   /** False when another window is the one that earns progress. */
   owner: boolean;
   animations: boolean;
+  sounds: boolean;
 }
 
 export interface HostMessage {
@@ -22,7 +23,7 @@ export type ViewMessage = { type: 'ready' } | { type: 'action'; event: GameEvent
 const MAX_ENEMIES_SENT = 8;
 const MAX_EFFECTS_SENT = 24;
 
-export function toSnapshot(state: GameState, owner: boolean, animations: boolean): Snapshot {
+export function toSnapshot(state: GameState, owner: boolean, { animations, sounds }: Pick<Snapshot, 'animations' | 'sounds'>): Snapshot {
   const { recentHashes: _hashes, bossArmed: _armed, enemies, ...visible } = state;
   const all = Object.values(enemies);
   return {
@@ -31,6 +32,7 @@ export function toSnapshot(state: GameState, owner: boolean, animations: boolean
     enemyTotal: all.length,
     owner,
     animations,
+    sounds,
   };
 }
 

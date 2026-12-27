@@ -15,6 +15,7 @@ import { PanelProvider, VIEW_ID } from './panel';
 import { loadSalt, ProblemWatcher } from './problems';
 import { SaveStore } from './store';
 import { watchTests } from './tests';
+import { exportSave, importSave, resetSave } from './transfer';
 
 const TICK_MS = 1_000;
 const TICKS_PER_SYNC = 2;
@@ -26,6 +27,7 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
   const dir = context.globalStorageUri.fsPath;
   const id = randomUUID();
   const settings = () => vscode.workspace.getConfiguration('salchichaRpg');
+  const focusMode = () => settings().get('focusMode', false);
   const output = vscode.window.createOutputChannel('Salchicha RPG');
   const tracker = new DiagnosticsTracker();
   const store = new SaveStore(dir, id);
@@ -49,7 +51,10 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
 
   const message = (effects: Effect[]): HostMessage => ({
     type: 'update',
-    snapshot: toSnapshot(current.state, current.owner, settings().get('animations', true)),
+    snapshot: toSnapshot(current.state, current.owner, {
+      animations: settings().get('animations', true) && !focusMode(),
+      sounds: settings().get('sounds', false) && !focusMode(),
+    }),
     effects: trimEffects(effects),
   });
 
@@ -63,7 +68,7 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
   function refresh(effects: Effect[]): void {
     panel.post(message(effects));
     updateStatus();
-    if (!settings().get('notifications', true)) return;
+    if (!settings().get('notifications', true) || focusMode()) return;
     const name = current.state.dog?.name ?? 'Tu perro';
     const news = effects.flatMap((effect) => {
       if (effect.type === 'levelUp') return [`¡${name} llegó al nivel ${effect.level}!`];
@@ -121,6 +126,14 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
     vscode.commands.registerCommand('salchichaRpg.changeClass', changeClass),
     vscode.commands.registerCommand('salchichaRpg.useAbility', () => useAbility('ability')),
     vscode.commands.registerCommand('salchichaRpg.useUltimate', () => useAbility('ultimate')),
+    vscode.commands.registerCommand('salchichaRpg.toggleFocusMode', async () => {
+      const on = !focusMode();
+      await settings().update('focusMode', on, vscode.ConfigurationTarget.Global);
+      vscode.window.setStatusBarMessage(on ? 'Modo concentración activado: el perro juega en silencio.' : 'Modo concentración desactivado.', 4000);
+    }),
+    vscode.commands.registerCommand('salchichaRpg.exportSave', () => exportSave(current)),
+    vscode.commands.registerCommand('salchichaRpg.importSave', (source?: unknown) => importSave(current, source instanceof vscode.Uri ? source : undefined)),
+    vscode.commands.registerCommand('salchichaRpg.resetSave', () => resetSave(current)),
     watchTests(() => settings().get<string[]>('testCommands', []), () => current.dispatch([{ type: 'TESTS_PASSED' }])),
     watchCommits(() => current.dispatch([{ type: 'COMMIT_CREATED' }])),
     vscode.window.onDidChangeTextEditorSelection(active),
@@ -143,7 +156,7 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
   const timer = setInterval(() => {
     if (++ticks % TICKS_PER_SYNC === 0) current.sync(vscode.window.state.focused);
     const now = Date.now();
-    current.dispatch([...tracker.tick(now), { type: 'TICK', active: now - lastActivity < IDLE_MS }]);
+    current.dispatch([...tracker.tick(now), { type: 'TICK', active: now - lastActivity < IDLE_MS && !focusMode() }]);
   }, TICK_MS);
   context.subscriptions.push({ dispose: () => clearInterval(timer) });
 

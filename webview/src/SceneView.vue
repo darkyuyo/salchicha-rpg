@@ -5,12 +5,16 @@ import { BOSS_NAMES } from '../../src/engine/flavor';
 import type { HostMessage } from '../../src/shared/messages';
 import { animate, reducedMotion } from './motion';
 import { Scene, SCENE_H } from './scene';
+import { playSound } from './sound';
 import { atlasReady, fitCanvas } from './sprites';
 
 const props = defineProps<{ message: HostMessage }>();
 const box = useTemplateRef('box');
 const canvas = useTemplateRef('canvas');
 const scene = new Scene();
+scene.onEffect = (type) => {
+  if (props.message.snapshot.sounds) playSound(type);
+};
 const animated = computed(() => props.message.snapshot.animations && !reducedMotion.value);
 const MIN_WIDTH = 112;
 let stop: (() => void) | undefined;

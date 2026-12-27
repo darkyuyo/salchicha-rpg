@@ -2,7 +2,7 @@
   "name": "salchicha-rpg",
   "displayName": "Salchicha RPG",
   "description": "Un perro salchicha en pixel art que sube de nivel mientras programas y pelea contra los errores de tu código.",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "publisher": "salchicha-rpg",
   "private": true,
   "license": "MIT",
@@ -66,6 +66,26 @@
         "command": "salchichaRpg.useUltimate",
         "title": "Usar definitiva",
         "category": "Salchicha RPG"
+      },
+      {
+        "command": "salchichaRpg.toggleFocusMode",
+        "title": "Activar o desactivar el modo concentración",
+        "category": "Salchicha RPG"
+      },
+      {
+        "command": "salchichaRpg.exportSave",
+        "title": "Exportar partida",
+        "category": "Salchicha RPG"
+      },
+      {
+        "command": "salchichaRpg.importSave",
+        "title": "Importar partida",
+        "category": "Salchicha RPG"
+      },
+      {
+        "command": "salchichaRpg.resetSave",
+        "title": "Reiniciar partida",
+        "category": "Salchicha RPG"
       }
     ],
     "configuration": {
@@ -111,6 +131,16 @@
           "type": "boolean",
           "default": true,
           "description": "Animar la escena. También se respeta la preferencia de movimiento reducido del sistema."
+        },
+        "salchichaRpg.sounds": {
+          "type": "boolean",
+          "default": false,
+          "description": "Reproducir sonidos. VS Code los habilita después del primer clic en el panel."
+        },
+        "salchichaRpg.focusMode": {
+          "type": "boolean",
+          "default": false,
+          "description": "Modo concentración: sin avisos, sonidos, animaciones ni ataques de enemigos. La XP se sigue ganando."
         }
       }
     }
@@ -123,8 +153,9 @@
     "build": "npm run sprites && npm run check && npm run build:extension && npm run build:webview",
     "test": "vitest run",
     "test:integration": "node esbuild.mjs --tests && vscode-test",
-    "test:ui": "node esbuild.mjs --ui && node out/ui.mjs",
-    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository"
+    "test:ui": "node esbuild.mjs --ui && node out/run.mjs",
+    "test:vscode": "node esbuild.mjs --ui && node out/vscode.mjs",
+    "package": "npm run build && node scripts/package.mjs"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
@@ -142,5 +173,6 @@
     "vitest": "^5.1.2",
     "vue": "^3.5.48",
     "vue-tsc": "^3.4.5"
-  }
+  },
+  "icon": "assets/icon.png"
 }

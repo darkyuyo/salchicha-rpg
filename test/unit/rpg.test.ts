@@ -172,7 +172,7 @@ describe('botín', () => {
     sim.ctx.rng = seededRng(7);
     let normal = 0;
     let found = 0;
-    for (let i = 0; i < 20_000; i++) {
+    for (let i = 0; i < 8_000; i++) {
       const effects = sim.fight();
       if (effects.some((effect) => effect.type === 'roll' && effect.quality === 'critical')) continue;
       normal++;

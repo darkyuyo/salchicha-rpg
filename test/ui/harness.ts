@@ -82,7 +82,7 @@ export class Panel {
   }
 
   async push(effects: Effect[]): Promise<void> {
-    const message: HostMessage = { type: 'update', snapshot: toSnapshot(this.sim.state, true, true), effects };
+    const message: HostMessage = { type: 'update', snapshot: toSnapshot(this.sim.state, true, { animations: true, sounds: true }), effects };
     await this.page.evaluate((data) => window.postMessage(data, '*'), message as never);
   }
 

@@ -45,6 +45,15 @@ mkdirSync('assets', { recursive: true });
 writeFileSync('assets/atlas.png', atlas.png());
 writeFileSync('assets/atlas.json', `${JSON.stringify(rects)}\n`);
 
+// Marketplace icon: the front half of the warrior, four times bigger.
+const icon = new Bitmap(128, 128, '#5f9a8a');
+const ICON_S = 4;
+for (const op of dogOps({ coat: 'brown', classId: 'warrior', extra: 0 }, 'idle', 0)) {
+  const { art, palette } = sprites.get(op.sprite)!;
+  for (let n = 0; n < (op.repeat ?? 1); n++) icon.draw(art, (op.x + n - 20) * ICON_S, (op.y + 1) * ICON_S - 4, palette, ICON_S);
+}
+writeFileSync('assets/icon.png', icon.png());
+
 // Preview sheet: every animation, class, coat and creature.
 const S = 3;
 const rowsOf: { look: DogLook; animation: Animation }[] = [];

@@ -41,5 +41,6 @@ export default defineConfig([
   // The second run shares the profile of the first: it is a real restart of VS Code.
   ...profile('play', ['play', 'restart']),
   ...profile('boss', ['boss']),
+  ...profile('transfer', ['transfer']),
   ...profile('signals', ['signals'], prepareRepositories),
 ]);

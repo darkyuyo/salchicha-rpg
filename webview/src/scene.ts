@@ -30,6 +30,8 @@ export function dogLook({ state }: Snapshot): DogLook | null {
 /** Turns snapshots and effects into frames. It never decides anything about the game. */
 export class Scene {
   width = 120;
+  /** Called when an effect takes the stage, for example to play its sound. */
+  onEffect: (type: Effect['type']) => void = () => {};
   private snapshot: Snapshot | null = null;
   private actors: Actor[] = [];
   private queue: Effect[] = [];
@@ -235,6 +237,7 @@ export class Scene {
   }
 
   private begin(effect: Effect): void {
+    this.onEffect(effect.type);
     switch (effect.type) {
       case 'spawn':
         if (!this.actor(effect.enemyId) && this.actors.length < this.slots) this.enter(effect.enemyId, effect.kind);
@@ -316,6 +319,8 @@ export class Scene {
     this.pose = null;
     this.puffs = [];
     if (effects.length > 0) this.clearStill();
+    const main = effects.findLast(({ type }) => type === 'levelUp' || type === 'loot' || type === 'bossSpawn' || type === 'bossDown') ?? effects.at(0);
+    if (main) this.onEffect(main.type);
     for (const effect of effects) {
       if (effect.type === 'roll') this.roll = { nat: effect.nat, age: 10 };
       if (effect.type === 'xp') this.floats = [{ text: `+${effect.amount}XP`, x: 14, y: DOG_Y, age: 4 }];

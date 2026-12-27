@@ -87,6 +87,17 @@ export class Game {
     }
   }
 
+  /** Swaps the whole save. The previous one stays as the backup. */
+  replace(state: GameState): boolean {
+    if (!this.owner) return false;
+    this.state = state;
+    this.adoptEnemies();
+    this.dirtySince = this.options.clock();
+    this.flush();
+    this.options.onUpdate([]);
+    return true;
+  }
+
   dispose(): void {
     this.flush();
     if (this.owner) this.options.lock.release();

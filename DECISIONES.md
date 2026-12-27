@@ -31,3 +31,10 @@ Detalles que el plan no fijaba. Se eligió siempre la opción más simple.
 - **El jefe no se guarda.** Al reabrir VS Code vuelve si sigue habiendo 10 errores, con la vida completa.
 - **Misiones:** la fecha decide las tres, así todas las ventanas coinciden. Cada una da 50 XP, que cuentan para el tope diario.
 - **Fondos:** mazmorra con jefe, taberna durante la siesta y bosque el resto del tiempo.
+
+## Fase 4
+
+- **Modo concentración:** sin avisos, sonidos, animaciones ni ataques de enemigos. Tampoco avanza el daño con el tiempo a los jefes. La XP se sigue ganando.
+- **Importar** pide confirmación solo si ya hay un perro. La partida anterior queda como respaldo hasta el siguiente guardado.
+- **Sonidos:** el navegador de VS Code los bloquea hasta el primer clic o tecla en el panel.
+- **Idioma:** la interfaz está solo en español, como pide el plan.

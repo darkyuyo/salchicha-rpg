@@ -1,5 +1,6 @@
 import * as assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { Game } from '../../src/extension/game';
@@ -70,5 +71,28 @@ suite('señales de Git y de tests', () => {
     assert.equal(game.state.counters.tests, 0);
     await run('exit 0');
     await until('tests', () => game.state.counters.tests === 1);
+  });
+
+  test('un comando de test en la terminal cuenta, otro no', async () => {
+    await vscode.workspace.getConfiguration('salchichaRpg').update('testCommands', ['git --version'], vscode.ConfigurationTarget.Global);
+    game.state.limits.test = 0;
+    const before = game.state.counters.tests;
+    // Windows blocks the PowerShell integration script by default, so Git Bash is the reliable choice.
+    const bash = 'C:/Program Files/Git/bin/bash.exe';
+    const terminal = vscode.window.createTerminal(existsSync(bash) ? { shellPath: bash } : {});
+    terminal.show();
+    await until('shell integration', () => terminal.shellIntegration !== undefined, 30_000);
+    const run = async (command: string): Promise<void> => {
+      const ended = new Promise<void>((resolve) => {
+        const listener = vscode.window.onDidEndTerminalShellExecution(() => (listener.dispose(), resolve()));
+      });
+      terminal.shellIntegration!.executeCommand(command);
+      await ended;
+    };
+    await run('git --help');
+    assert.equal(game.state.counters.tests, before);
+    await run('git --version');
+    await until('tests', () => game.state.counters.tests === before + 1);
+    terminal.dispose();
   });
 });
