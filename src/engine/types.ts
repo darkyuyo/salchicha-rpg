@@ -78,12 +78,26 @@ export interface Counters {
   liches: number;
 }
 
-export interface GameState {
-  version: number;
+/** Everything that belongs to one dog and not to the player. */
+export interface Character {
   dog: { name: string; coat: Coat } | null;
   activeClass: ClassId | null;
   classes: Partial<Record<ClassId, ClassProgress>>;
   sleepUntil: number | null;
+  /** Unique items, shared by every class of the dog. */
+  inventory: string[];
+  buffs: Buffs;
+}
+
+export interface RestingDog extends Character {
+  id: number;
+}
+
+/** The dog that is playing lives at the top level; the others wait in the kennel. */
+export interface GameState extends Character {
+  version: number;
+  dogId: number;
+  kennel: RestingDog[];
   /** `start` keeps the counters at the first moment of the day; `quests`, the finished ones. */
   daily: { date: string; xp: number; start: Counters; quests: string[] };
   /** Achievement id -> moment when it was earned. */
@@ -93,9 +107,6 @@ export interface GameState {
   /** Diagnostic hash -> moment when it can pay XP again. */
   recentHashes: Record<string, number>;
   counters: Counters;
-  /** Unique items, shared by every class. */
-  inventory: string[];
-  buffs: Buffs;
   log: LogEntry[];
   /** Live enemies mirror the editor's diagnostics, so they are not persisted. */
   enemies: Record<string, Enemy>;
@@ -109,6 +120,10 @@ export interface GameState {
 
 export type GameEvent =
   | { type: 'CREATE_DOG'; name: string; coat: Coat; classId: ClassId }
+  /** Unlike CREATE_DOG, it needs a first dog, which goes to rest. */
+  | { type: 'ADD_DOG'; name: string; coat: Coat; classId: ClassId }
+  | { type: 'SWITCH_DOG'; id: number }
+  | { type: 'REMOVE_DOG'; id: number }
   | { type: 'SWITCH_CLASS'; classId: ClassId }
   | { type: 'USE_ABILITY'; slot: AbilitySlot }
   | { type: 'CHOOSE_TALENT'; level: number; option: 0 | 1 }

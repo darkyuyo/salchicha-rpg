@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.1.0
+
+- Hasta seis perros por partida, cada uno con sus clases, niveles y objetos.
+- Comando para cambiar de perro.
+
 ## 1.0.0
 
 - Perro salchicha en pixel art con tres pelajes, cinco clases y cuerpo que se alarga al subir de nivel.

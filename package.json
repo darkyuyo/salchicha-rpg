@@ -2,7 +2,7 @@
   "name": "salchicha-rpg",
   "displayName": "Salchicha RPG",
   "description": "Un perro salchicha en pixel art que sube de nivel mientras programas y pelea contra los errores de tu código.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "salchicha-rpg",
   "private": true,
   "license": "MIT",
@@ -50,6 +50,11 @@
       {
         "command": "salchichaRpg.openPanel",
         "title": "Abrir panel",
+        "category": "Salchicha RPG"
+      },
+      {
+        "command": "salchichaRpg.changeDog",
+        "title": "Cambiar de perro",
         "category": "Salchicha RPG"
       },
       {

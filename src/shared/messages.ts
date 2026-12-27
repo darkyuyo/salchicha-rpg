@@ -52,11 +52,12 @@ export function parseViewMessage(value: unknown): ViewMessage | null {
 
 function parsePlayerEvent(event: Record<string, unknown>): GameEvent | null {
   const { type, classId } = event;
-  if (type === 'CREATE_DOG') {
+  if (type === 'CREATE_DOG' || type === 'ADD_DOG') {
     const name = typeof event['name'] === 'string' ? cleanName(event['name']) : '';
     const coat = event['coat'];
     return name && has(COATS, coat) && has(CLASS_IDS, classId) ? { type, name, coat, classId } : null;
   }
+  if (type === 'SWITCH_DOG' || type === 'REMOVE_DOG') return typeof event['id'] === 'number' ? { type, id: event['id'] } : null;
   if (type === 'SWITCH_CLASS') return has(CLASS_IDS, classId) ? { type, classId } : null;
   const slot = event['slot'];
   if (type === 'USE_ABILITY') return slot === 'ability' || slot === 'ultimate' ? { type, slot } : null;

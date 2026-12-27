@@ -90,3 +90,8 @@ ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .achievement:not(.earned) { color: var(--muted); }
 .mark { width: 1em; flex: none; }
 .earned .mark { color: var(--vscode-charts-yellow, #bd8728); }
+
+.kennel { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
+.kennel h1:focus { outline: none; }
+.kennel .card { display: flex; flex-direction: column; gap: 2px; }
+.kennel .choices { margin-top: 6px; }

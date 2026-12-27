@@ -3,9 +3,9 @@ import { ACHIEVEMENTS } from './achievements';
 import { findItem } from './items';
 import { MAX_LEVEL, maxHp, newClassProgress, xpForNextLevel } from './progression';
 import { QUESTS } from './quests';
-import { createInitialState, SAVE_VERSION } from './state';
+import { createInitialState, emptyCharacter, MAX_DOGS, SAVE_VERSION } from './state';
 import { TALENTS } from './talents';
-import { CLASS_IDS, COATS, GEAR_SLOTS, type ClassId, type ClassProgress, type GameState } from './types';
+import { CLASS_IDS, COATS, GEAR_SLOTS, type Character, type ClassId, type ClassProgress, type GameState } from './types';
 
 type Json = Record<string, unknown>;
 
@@ -38,6 +38,8 @@ export const migrations: Record<number, (save: Json) => Json> = {
       achievements: {},
     };
   },
+  // Version 4 added more dogs.
+  3: (save) => ({ ...save, dogId: 1, kennel: [] }),
 };
 
 class InvalidSave extends Error {}
@@ -96,9 +98,8 @@ function parseProgress(classId: ClassId, value: unknown, inventory: readonly str
   return progress;
 }
 
-/** Validates field by field and rebuilds the state, so unknown data never gets in. */
-function parseCurrent(raw: Json): GameState {
-  const state = createInitialState();
+function parseCharacter(raw: Json): Character {
+  const state = emptyCharacter();
   if (raw['dog'] !== null) {
     const dog = object(raw['dog'], 'perro');
     const name = cleanName(string(dog['name'], 'nombre', 200));
@@ -114,6 +115,20 @@ function parseCurrent(raw: Json): GameState {
   }
   if (state.activeClass && !state.classes[state.activeClass]) fail('falta el progreso de la clase activa');
   state.sleepUntil = raw['sleepUntil'] === null ? null : number(raw['sleepUntil'], 'siesta');
+  return state;
+}
+
+/** Validates field by field and rebuilds the state, so unknown data never gets in. */
+function parseCurrent(raw: Json): GameState {
+  const state: GameState = { ...createInitialState(), ...parseCharacter(raw) };
+  state.dogId = integer(raw['dogId'], 'perro');
+  state.kennel = list(raw['kennel'], 'perrera', MAX_DOGS - 1, (value) => {
+    const entry = object(value, 'perro');
+    const resting = { id: integer(entry['id'], 'perro'), ...parseCharacter(entry) };
+    return resting.dog ? resting : fail('hay un perro sin nombre');
+  });
+  if (!state.dog && state.kennel.length > 0) fail('ningún perro está jugando');
+  if (new Set([state.dogId, ...state.kennel.map(({ id }) => id)]).size !== state.kennel.length + 1) fail('hay perros repetidos');
   const daily = object(raw['daily'], 'progreso diario');
   state.daily = {
     date: string(daily['date'], 'fecha', 10), xp: number(daily['xp'], 'xp diaria'),

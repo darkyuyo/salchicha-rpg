@@ -1,5 +1,5 @@
 import { bodyExtra } from '../../src/engine/progression';
-import type { BossKind, Effect, EnemyKind } from '../../src/engine/types';
+import type { BossKind, Character, Effect, EnemyKind } from '../../src/engine/types';
 import { ANIMATIONS, type Animation, type DogLook } from '../../src/shared/dog';
 import type { Snapshot } from '../../src/shared/messages';
 import { drawDog, drawSprite, drawText, spriteSize, type Ctx } from './sprites';
@@ -21,8 +21,9 @@ const LENGTH: Record<Effect['type'], number> = {
 };
 const MAX_QUEUE = 16;
 
-export function dogLook({ state }: Snapshot): DogLook | null {
-  const { dog, activeClass, classes } = state;
+export const dogLook = ({ state }: Snapshot): DogLook | null => lookOf(state);
+
+export function lookOf({ dog, activeClass, classes }: Pick<Character, 'dog' | 'activeClass' | 'classes'>): DogLook | null {
   const progress = activeClass && classes[activeClass];
   return dog && activeClass && progress ? { coat: dog.coat, classId: activeClass, extra: bodyExtra(progress.level), gear: progress.equipment } : null;
 }

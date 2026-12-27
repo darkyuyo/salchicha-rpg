@@ -42,9 +42,13 @@ El tope es de 1.500 XP al día. Cerrar o borrar un archivo con errores no da nad
 
 Cada clase guarda su nivel, talentos y equipo. Puedes cambiar cuando quieras.
 
+### Varios perros
+
+El botón **Perros** permite adoptar hasta seis y elegir con cuál jugar. Cada uno tiene sus clases, niveles y objetos. El tope diario, las misiones y los logros son compartidos.
+
 ## Comandos
 
-Todos están en la paleta de comandos, bajo **Salchicha RPG**: abrir panel, usar habilidad, usar definitiva, cambiar de clase, modo concentración, exportar partida, importar partida y reiniciar partida.
+Todos están en la paleta de comandos, bajo **Salchicha RPG**: abrir panel, usar habilidad, usar definitiva, cambiar de perro, cambiar de clase, modo concentración, exportar partida, importar partida y reiniciar partida.
 
 ## Ajustes
 
@@ -81,7 +85,7 @@ npm run test:ui           # panel en Edge o Chrome, tres temas a 250 px
 npm run test:integration  # dentro de VS Code (lo descarga la primera vez)
 npm run test:vscode       # una partida completa manejando VS Code
 npm run package           # genera el .vsix
-code --install-extension salchicha-rpg-1.0.0.vsix
+code --install-extension salchicha-rpg-1.1.0.vsix
 ```
 
 El plan original está en [PLAN.md](PLAN.md) y las decisiones tomadas, en [DECISIONES.md](DECISIONES.md).

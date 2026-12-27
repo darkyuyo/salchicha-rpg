@@ -11,6 +11,7 @@ import Meter from './Meter.vue';
 import SceneView from './SceneView.vue';
 
 const props = defineProps<{ message: HostMessage; classId: ClassId }>();
+const emit = defineEmits<{ dogs: [] }>();
 const state = computed(() => props.message.snapshot.state);
 const progress = computed(() => state.value.classes[props.classId]!);
 const top = computed(() => progress.value.level >= MAX_LEVEL);
@@ -30,6 +31,7 @@ const switchTo = (event: Event): void => act({ type: 'SWITCH_CLASS', classId: (e
   <Meter label="XP" kind="xp" :value="top ? 1 : progress.xp" :max="top ? 1 : xpForNextLevel(progress.level)" :text="top ? 'Nivel máximo' : undefined" />
   <Abilities :snapshot="message.snapshot" :class-id="classId" />
   <p v-if="state.sleepUntil !== null" class="notice">Durmiendo. Mientras tanto gana la mitad de XP.</p>
+  <button type="button" class="secondary" @click="emit('dogs')">Perros ({{ state.kennel.length + 1 }})</button>
   <label class="field">
     <span>Clase</span>
     <select :value="classId" @change="switchTo">

@@ -63,7 +63,10 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
     if (current.owner) current.dispatch([event]);
     else void vscode.window.showInformationMessage('Tu perro está jugando en otra ventana. Vuelve a intentarlo en unos segundos.');
   };
-  const panel = new PanelProvider(context.extensionUri, () => message([]), play);
+  const panel = new PanelProvider(context.extensionUri, () => message([]), (event) => {
+    if (event.type === 'REMOVE_DOG') void removeDog(event.id);
+    else play(event);
+  });
 
   function refresh(effects: Effect[]): void {
     panel.post(message(effects));
@@ -91,6 +94,28 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
       status.tooltip = `${dog.name}, ${CLASSES[activeClass].name} de nivel ${progress.level}. Vida ${hp}.${sleepUntil === null ? '' : ' Está durmiendo.'}`;
     }
     status.accessibilityInformation = { label: `Salchicha RPG: ${status.tooltip}` };
+  }
+
+  async function removeDog(id: number): Promise<void> {
+    const name = current.state.kennel.find((entry) => entry.id === id)?.dog?.name;
+    if (!name) return;
+    const detail = 'Se pierden sus niveles y objetos. No se puede deshacer.';
+    if ((await vscode.window.showWarningMessage(`¿Despedir a ${name}?`, { modal: true, detail }, 'Despedir')) === 'Despedir') play({ type: 'REMOVE_DOG', id });
+  }
+
+  async function changeDog(): Promise<void> {
+    const { kennel } = current.state;
+    if (kennel.length === 0) {
+      void vscode.window.showInformationMessage('No hay otro perro todavía. Adopta uno con el botón "Perros" del panel.');
+      return void vscode.commands.executeCommand(`${VIEW_ID}.focus`);
+    }
+    const items = kennel.map(({ id, dog, activeClass, classes }) => ({
+      id,
+      label: dog?.name ?? '',
+      description: activeClass ? `${CLASSES[activeClass].name}, nivel ${classes[activeClass]?.level ?? 1}` : '',
+    }));
+    const choice = await vscode.window.showQuickPick(items, { title: 'Cambiar de perro', placeHolder: `Ahora juega ${current.state.dog?.name}` });
+    if (choice) play({ type: 'SWITCH_DOG', id: choice.id });
   }
 
   async function changeClass(): Promise<void> {
@@ -124,6 +149,7 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
     vscode.commands.registerCommand('salchichaRpg.openPanel', () => vscode.commands.executeCommand(`${VIEW_ID}.focus`)),
     vscode.commands.registerCommand('salchichaRpg.changeClass', changeClass),
+    vscode.commands.registerCommand('salchichaRpg.changeDog', changeDog),
     vscode.commands.registerCommand('salchichaRpg.useAbility', () => useAbility('ability')),
     vscode.commands.registerCommand('salchichaRpg.useUltimate', () => useAbility('ultimate')),
     vscode.commands.registerCommand('salchichaRpg.toggleFocusMode', async () => {

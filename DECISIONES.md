@@ -38,3 +38,9 @@ Detalles que el plan no fijaba. Se eligió siempre la opción más simple.
 - **Importar** pide confirmación solo si ya hay un perro. La partida anterior queda como respaldo hasta el siguiente guardado.
 - **Sonidos:** el navegador de VS Code los bloquea hasta el primer clic o tecla en el panel.
 - **Idioma:** la interfaz está solo en español, como pide el plan.
+
+## Varios perros (1.1.0)
+
+- **De cada perro:** nombre, pelaje, clases, objetos, efectos activos y siesta. **De la partida:** tope diario, límites antitrampa, contadores, misiones, logros y registro.
+- **Máximo seis perros.** Solo gana XP el que está jugando. Despedir a uno pide confirmación, y no se puede despedir al que juega.
+- La siesta avanza aunque el perro no esté jugando.

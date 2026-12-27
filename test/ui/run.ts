@@ -107,6 +107,26 @@ try {
     await check(panel, `${classId} character`);
     await page.close();
   }));
+  await Promise.all(Object.keys(THEMES).map(async (theme) => {
+    const sim = new Sim();
+    const panel = await Panel.open(browser, sim, theme);
+    const { page } = panel;
+    await page.getByRole('button', { name: 'Perros (1)' }).click();
+    await page.getByRole('button', { name: 'Adoptar otro perro' }).click();
+    await page.locator('input[type=text]').fill('Señor Bigotes Largos');
+    await page.getByText('Crema').click();
+    await page.getByText('Clérigo').click();
+    await page.getByRole('button', { name: 'Salir de aventura' }).click();
+    await page.getByRole('button', { name: 'Perros (2)' }).click();
+    assert.equal(sim.state.dog?.name, 'Señor Bigotes Largos');
+    await page.waitForTimeout(200);
+    await panel.shot(`${theme}-kennel`);
+    await check(panel, `${theme} kennel`);
+    await page.getByRole('button', { name: 'Jugar con Frank' }).click();
+    await page.locator('.log').waitFor();
+    assert.equal(sim.state.dog?.name, 'Frank');
+    await page.close();
+  }));
   console.log('ui: ok');
 } finally {
   await browser.close();

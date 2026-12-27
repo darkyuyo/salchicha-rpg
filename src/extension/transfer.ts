@@ -30,12 +30,12 @@ export async function importSave(game: Game, source?: vscode.Uri): Promise<void>
   const result = parseSave(text);
   if (!result.ok) return void vscode.window.showErrorMessage(`No se importó: ${result.reason}. Tu partida sigue igual.`);
   const incoming = result.state.dog?.name ?? 'una partida sin perro';
-  if (!(await confirm(game, `¿Reemplazar tu partida por ${incoming}?`, 'Tu partida actual quedará solo en el respaldo automático.', 'Reemplazar'))) return;
+  if (!(await confirm(game, `¿Reemplazar tu partida por ${incoming}?`, 'Incluye a todos tus perros. Tu partida actual quedará solo en el respaldo automático.', 'Reemplazar'))) return;
   replace(game, result.state);
 }
 
 export async function resetSave(game: Game): Promise<void> {
-  if (await confirm(game, '¿Empezar de cero?', 'Se borran el perro, las cinco clases, los objetos y los logros. Considera exportar la partida antes.', 'Reiniciar')) {
+  if (await confirm(game, '¿Empezar de cero?', 'Se borran todos los perros, sus objetos y los logros. Considera exportar la partida antes.', 'Reiniciar')) {
     replace(game, createInitialState());
   }
 }

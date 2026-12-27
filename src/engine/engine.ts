@@ -8,6 +8,7 @@ import { MAX_LEVEL, mainModifier, maxHp, newClassProgress, xpForNextLevel } from
 import { QUEST_XP, questProgress, questsFor } from './quests';
 import { pick, rollDie } from './rng';
 import { TALENTS } from './talents';
+import { emptyCharacter, MAX_DOGS } from './state';
 import { BOSS_KINDS } from './types';
 import type {
   AbilitySlot, BossKind, Buffs, Counters, ClassId, ClassProgress, Effect, EngineContext, EngineResult, EnemyKind, GameEvent, GameState, Rarity, RollQuality,
@@ -237,6 +238,19 @@ class Turn {
     }
 
     switch (event.type) {
+      case 'ADD_DOG':
+        this.addDog(event);
+        return;
+      case 'SWITCH_DOG':
+        this.switchDog(event.id);
+        return;
+      case 'REMOVE_DOG': {
+        const gone = state.kennel.find(({ id }) => id === event.id);
+        if (!gone) return;
+        state.kennel = state.kennel.filter((entry) => entry !== gone);
+        this.log(`${gone.dog?.name} se muda a una granja con mucho pasto y sin compiladores.`);
+        return;
+      }
       case 'SWITCH_CLASS':
         if (event.classId === hero.classId) return;
         this.enterClass(event.classId);
@@ -319,6 +333,33 @@ class Turn {
         this.tick(event.active);
         return;
     }
+  }
+
+  /** Sends the current dog to the kennel. The caller must put another one in its place. */
+  private rest(): void {
+    const { dogId: id, dog, activeClass, classes, sleepUntil, inventory, buffs } = this.state;
+    this.state.kennel.push({ id, dog, activeClass, classes, sleepUntil, inventory, buffs });
+  }
+
+  private addDog({ name, coat, classId }: Extract<GameEvent, { type: 'ADD_DOG' }>): void {
+    const { state } = this;
+    if (state.kennel.length + 1 >= MAX_DOGS) return;
+    this.rest();
+    Object.assign(state, emptyCharacter(), { dog: { name, coat }, dogId: Math.max(...state.kennel.map(({ id }) => id)) + 1 });
+    this.enterClass(classId);
+    this.log(`${name}, ${CLASSES[classId].name}, llega a la casa y huele a todos.`);
+  }
+
+  private switchDog(id: number): void {
+    const { state, ctx } = this;
+    const next = state.kennel.find((entry) => entry.id === id);
+    if (!next) return;
+    this.rest();
+    state.kennel = state.kennel.filter((entry) => entry !== next);
+    const { id: dogId, ...character } = next;
+    Object.assign(state, character, { dogId });
+    this.log(`${this.dogName} toma el relevo.`);
+    if (state.sleepUntil !== null && ctx.now >= state.sleepUntil) this.wake();
   }
 
   private enterClass(classId: ClassId): void {
