@@ -3,9 +3,18 @@
   "displayName": "Salchicha RPG",
   "description": "Un perro salchicha en pixel art que sube de nivel mientras programas y pelea contra los errores de tu código.",
   "version": "1.4.0",
-  "publisher": "salchicha-rpg",
+  "publisher": "darkyuyo",
   "private": true,
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/darkyuyo/salchicha-rpg.git"
+  },
+  "bugs": {
+    "url": "https://github.com/darkyuyo/salchicha-rpg/issues"
+  },
+  "homepage": "https://github.com/darkyuyo/salchicha-rpg#readme",
+  "pricing": "Free",
   "engines": {
     "vscode": "^1.93.0"
   },

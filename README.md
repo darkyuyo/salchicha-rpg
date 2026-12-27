@@ -2,7 +2,7 @@
 
 Un perro salchicha en pixel art vive en tu barra lateral, sube de nivel mientras programas y pelea contra los errores de tu código.
 
-![Frank, un pícaro, saca un crítico contra un goblin](docs/ataque.png)
+![Frank, un pícaro, tira el d20 contra un goblin](docs/ataque.png)
 
 ## Cómo se juega
 
@@ -12,9 +12,9 @@ Un perro salchicha en pixel art vive en tu barra lateral, sube de nivel mientras
 
 Con 10 errores aparece un jefe. Siempre cae si los corriges todos.
 
-| Jefe | Personaje | Misiones |
-|---|---|---|
-| ![Dragón Legacy](docs/jefe.png) | ![Equipo y stats](docs/personaje.png) | ![Misiones y logros](docs/misiones.png) |
+| Jefe | Personaje | Misiones | Tienda |
+|---|---|---|---|
+| ![Dragón Legacy](docs/jefe.png) | ![Equipo y stats](docs/personaje.png) | ![Misiones y logros](docs/misiones.png) | ![Provisiones y objetos en oferta](docs/tienda.png) |
 
 ### Qué da XP
 

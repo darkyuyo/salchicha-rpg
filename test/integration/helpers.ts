@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import type { Game } from '../../src/extension/game';
 
 export async function startGame(): Promise<Game> {
-  const extension = vscode.extensions.getExtension<{ game: Game }>('salchicha-rpg.salchicha-rpg');
+  const extension = vscode.extensions.getExtension<{ game: Game }>('darkyuyo.salchicha-rpg');
   if (!extension) throw new Error('extension not found');
   return (await extension.activate()).game;
 }
