@@ -1,5 +1,7 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import * as vscode from 'vscode';
-import { isNewCommit, type Head } from '../engine/signals';
+import { gitRewroteFiles, isNewCommit, type Head } from '../engine/signals';
 
 /** The part of the built-in Git extension API that is used here. */
 interface Repository {
@@ -20,6 +22,33 @@ interface GitExtension {
 }
 
 const headOf = ({ state: { HEAD } }: Repository): Head => ({ branch: HEAD?.name, commit: HEAD?.commit, ahead: HEAD?.ahead });
+
+/** The folder with Git's private data. In worktrees and submodules ".git" is a file that points to it. */
+function gitDirOf(file: string): string | null {
+  for (let dir = dirname(file); ; dir = dirname(dir)) {
+    const git = join(dir, '.git');
+    if (existsSync(git)) {
+      try {
+        return resolve(dir, readFileSync(git, 'utf8').replace(/^gitdir:/, '').trim());
+      } catch {
+        return git;
+      }
+    }
+    if (dir === dirname(dir)) return null;
+  }
+}
+
+/** Reads the disk because the Git extension learns about a checkout seconds after the files change. */
+export function changedByGit(file: string, since: number): boolean {
+  const git = gitDirOf(file);
+  if (!git) return false;
+  if (existsSync(join(git, 'index.lock'))) return true;
+  try {
+    return gitRewroteFiles(readFileSync(join(git, 'logs', 'HEAD'), 'utf8').slice(-20_000), since);
+  } catch {
+    return false;
+  }
+}
 
 /** Without Git nothing is reported and the rest of the game goes on. */
 export function watchCommits(onCommit: () => void): vscode.Disposable {

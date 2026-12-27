@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.2.0
+
+- Las correcciones y cambios de Claude u otras herramientas en archivos abiertos dan la mitad de XP. Se puede cambiar a completa o a nada.
+
 ## 1.1.0
 
 - Hasta seis perros por partida, cada uno con sus clases, niveles y objetos.

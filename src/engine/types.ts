@@ -130,11 +130,12 @@ export type GameEvent =
   | { type: 'CHOOSE_SUBCLASS'; subclass: string }
   | { type: 'EQUIP'; itemId: string }
   | { type: 'UNEQUIP'; slot: GearSlot }
-  | { type: 'FILE_SAVED' }
+  /** `share` is the part of the XP that is paid when another tool made the change. */
+  | { type: 'FILE_SAVED'; share?: number }
   | { type: 'TESTS_PASSED' }
   | { type: 'COMMIT_CREATED' }
   | { type: 'ENEMY_SPAWNED'; enemy: Enemy }
-  | { type: 'ENEMY_DEFEATED'; id: string }
+  | { type: 'ENEMY_DEFEATED'; id: string; share?: number }
   | { type: 'ENEMY_FLED'; id: string }
   /** `active` is false when the user has been idle for more than two minutes. */
   | { type: 'TICK'; active: boolean };

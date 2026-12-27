@@ -260,7 +260,7 @@ class Turn {
         if (ctx.now - state.limits.save < MINUTE) return;
         state.limits.save = ctx.now;
         state.counters.saves++;
-        this.gainXp(BASE_XP.save * (1 + hero.mods.saveXp));
+        this.gainXp(BASE_XP.save * (1 + hero.mods.saveXp) * (event.share ?? 1));
         return;
       }
       case 'TESTS_PASSED': {
@@ -326,7 +326,7 @@ class Turn {
         return;
       }
       case 'ENEMY_DEFEATED':
-        this.defeat(event.id);
+        this.defeat(event.id, event.share ?? 1);
         this.checkBossEnd(true);
         return;
       case 'TICK':
@@ -457,7 +457,7 @@ class Turn {
     }
   }
 
-  private defeat(id: string): void {
+  private defeat(id: string, share: number): void {
     const { state, ctx, hero } = this;
     const enemy = state.enemies[id];
     if (!enemy || !hero) return;
@@ -480,8 +480,8 @@ class Turn {
     if (roll.quality === 'critical') state.counters.criticals++;
     this.effects.push({ type: 'roll', ...roll }, { type: 'attack', enemyId: id, kind: enemy.kind, damage, quality: roll.quality });
     const bonus = 1 + (enemy.kind === 'slime' ? hero.mods.warningXp : hero.mods.errorXp) + (enemy.weak ?? 0) + (this.buff('imp') ? IMP_XP * (1 + hero.mods.imp) : 0);
-    const gained = this.gainXp(BASE_XP[enemy.kind] * XP_BY_QUALITY[roll.quality] * bonus);
-    this.log(`d20: ${roll.nat} (total ${roll.total}). ${this.dogName} ${CLASSES[hero.classId].attackVerb} ${name}. ${pick(ctx.rng, ROLL_LINES[roll.quality])} +${gained} XP.`);
+    const gained = this.gainXp(BASE_XP[enemy.kind] * XP_BY_QUALITY[roll.quality] * bonus * share);
+    this.log(`d20: ${roll.nat} (total ${roll.total}). ${this.dogName} ${CLASSES[hero.classId].attackVerb} ${name}. ${pick(ctx.rng, ROLL_LINES[roll.quality])} +${gained} XP${share < 1 ? ' (con ayuda)' : ''}.`);
     if (roll.quality === 'fumble') this.hurt(2);
     if (boss) this.hitBoss(BOSS_HP_PER_ERROR + damage);
     if (roll.quality === 'critical' || ctx.rng.next() < LOOT_CHANCE + hero.mods.loot) this.drop();

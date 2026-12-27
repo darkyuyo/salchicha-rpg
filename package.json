@@ -2,7 +2,7 @@
   "name": "salchicha-rpg",
   "displayName": "Salchicha RPG",
   "description": "Un perro salchicha en pixel art que sube de nivel mientras programas y pelea contra los errores de tu código.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "salchicha-rpg",
   "private": true,
   "license": "MIT",
@@ -102,6 +102,21 @@
           "minimum": 0,
           "maximum": 100000,
           "description": "Tope de XP que el perro puede ganar por día."
+        },
+        "salchichaRpg.assistedXp": {
+          "type": "string",
+          "enum": [
+            "none",
+            "half",
+            "full"
+          ],
+          "enumItemLabels": [
+            "Nada",
+            "Mitad",
+            "Completa"
+          ],
+          "default": "half",
+          "description": "XP por los cambios que Claude u otra herramienta hace en archivos abiertos. Los de Git, como checkout o pull, no cuentan."
         },
         "salchichaRpg.notifications": {
           "type": "boolean",

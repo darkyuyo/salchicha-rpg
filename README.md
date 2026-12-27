@@ -30,6 +30,10 @@ Con 10 errores aparece un jefe. Siempre cae si los corriges todos.
 
 El tope es de 1.500 XP al día. Cerrar o borrar un archivo con errores no da nada: el enemigo huye.
 
+### Programar con Claude u otra herramienta
+
+Lo que otra herramienta corrige o modifica en un archivo que tienes abierto en una pestaña da la mitad de XP. Los commits dan la XP completa. Los cambios que hace Git al mover archivos (checkout, pull, reset, stash) no cuentan. Se ajusta con `salchichaRpg.assistedXp`.
+
 ### Clases
 
 | Clase | Pasiva | Habilidad (nivel 3) | Definitiva (nivel 10) |
@@ -55,6 +59,7 @@ Todos están en la paleta de comandos, bajo **Salchicha RPG**: abrir panel, usar
 | Ajuste | Por defecto | Para qué sirve |
 |---|---|---|
 | `salchichaRpg.dailyXpCap` | 1500 | Tope de XP por día |
+| `salchichaRpg.assistedXp` | mitad | XP por los cambios de Claude u otra herramienta: nada, mitad o completa |
 | `salchichaRpg.notifications` | sí | Avisos de nivel y de jefes |
 | `salchichaRpg.sounds` | no | Sonidos. Se activan tras el primer clic en el panel |
 | `salchichaRpg.animations` | sí | Animar la escena. También se respeta el movimiento reducido del sistema |

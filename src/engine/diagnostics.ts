@@ -17,6 +17,8 @@ interface FileRecord {
   /** Live problems by hash. Several identical problems share one bucket. */
   buckets: Map<string, Instance[]>;
   lastEditAt: number;
+  /** Part of the XP that the last edit deserves. */
+  share: number;
   lastClosedAt: number;
 }
 
@@ -30,9 +32,10 @@ export class DiagnosticsTracker {
   private readonly young = new Set<string>();
   private nextId = 1;
 
-  noteEdit(file: string, now: number): void {
+  /** The latest edit decides the share, so notes may arrive late and out of order. */
+  noteEdit(file: string, now: number, share = 1): void {
     const record = this.files.get(file);
-    if (record) record.lastEditAt = now;
+    if (record && now >= record.lastEditAt) Object.assign(record, { lastEditAt: now, share });
   }
 
   noteClose(file: string, now: number): void {
@@ -49,7 +52,7 @@ export class DiagnosticsTracker {
     let record = this.files.get(file);
     if (!record) {
       if (problems.length === 0) return events;
-      record = { buckets: new Map(), lastEditAt: -1, lastClosedAt: -1 };
+      record = { buckets: new Map(), lastEditAt: -1, share: 1, lastClosedAt: -1 };
       this.files.set(file, record);
     }
 
@@ -67,7 +70,7 @@ export class DiagnosticsTracker {
         const instance = bucket.pop();
         if (instance?.spawnedAt == null) continue;
         const earned = isOpen && record.lastEditAt >= instance.spawnedAt && record.lastEditAt > record.lastClosedAt;
-        events.push(earned ? { type: 'ENEMY_DEFEATED', id: instance.id } : { type: 'ENEMY_FLED', id: instance.id });
+        events.push(earned ? { type: 'ENEMY_DEFEATED', id: instance.id, share: record.share } : { type: 'ENEMY_FLED', id: instance.id });
       }
       if (bucket.length === 0) record.buckets.delete(hash);
     }

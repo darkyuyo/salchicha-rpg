@@ -4,8 +4,11 @@ import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { DiagnosticsTracker, Problem } from '../engine/diagnostics';
 import type { GameEvent } from '../engine/types';
+import { changedByGit } from './git';
 
 const DEBOUNCE_MS = 1_500;
+/** Longer than the debounce, so Git has time to finish. */
+const SETTLE_MS = 3_000;
 const FILES_PER_BATCH = 100;
 const SCHEMES = new Set(['file', 'untitled', 'vscode-remote', 'vscode-vfs']);
 
@@ -25,18 +28,32 @@ export class ProblemWatcher implements vscode.Disposable {
   private readonly pending = new Set<string>();
   private readonly subscriptions: vscode.Disposable[];
   private timer: NodeJS.Timeout | undefined;
+  private readonly dirty = new Set<string>();
+  /** Files that another tool rewrote on disk a moment ago. */
+  private readonly external = new Map<string, { path: string; at: number; counts: boolean }>();
+  private settleTimer: NodeJS.Timeout | undefined;
 
   constructor(
     private readonly tracker: DiagnosticsTracker,
     private readonly salt: string,
     private readonly dispatch: (events: GameEvent[]) => void,
+    /** Part of the XP paid for changes made outside the editor. */
+    private readonly assistedShare: () => number,
   ) {
     this.subscriptions = [
       vscode.languages.onDidChangeDiagnostics(({ uris }) => this.enqueue(uris)),
-      vscode.workspace.onDidChangeTextDocument(({ document }) => {
-        // A document that stays clean changed because the disk did: a checkout is not a fix.
-        // After the first edit VS Code reports the dirty flag in a second event without changes.
-        if (document.isDirty) tracker.noteEdit(document.uri.toString(), Date.now());
+      vscode.workspace.onDidChangeTextDocument(({ document, contentChanges }) => {
+        const file = document.uri.toString();
+        if (document.isDirty) {
+          // After the first edit VS Code reports the dirty flag in a second event without changes,
+          // so what looked like a change on disk was the user typing.
+          this.external.delete(file);
+          this.dirty.add(file);
+          tracker.noteEdit(file, Date.now());
+        } else if (!this.dirty.delete(file) && contentChanges.length > 0) {
+          // A document that stays clean changed because the disk did.
+          this.noteExternal(document);
+        }
       }),
       vscode.window.tabGroups.onDidChangeTabs(({ closed }) => {
         const open = this.openFiles();
@@ -48,7 +65,31 @@ export class ProblemWatcher implements vscode.Disposable {
 
   dispose(): void {
     clearTimeout(this.timer);
+    clearTimeout(this.settleTimer);
     for (const subscription of this.subscriptions) subscription.dispose();
+  }
+
+  private noteExternal({ uri, languageId }: vscode.TextDocument): void {
+    if (uri.scheme !== 'file' || this.assistedShare() <= 0) return;
+    // A log that grows by itself is nobody's work.
+    const counts = languageId !== 'log' && vscode.workspace.getWorkspaceFolder(uri) !== undefined;
+    this.external.set(uri.toString(), { path: uri.fsPath, at: Date.now(), counts });
+    clearTimeout(this.settleTimer);
+    this.settleTimer = setTimeout(() => this.settle(), SETTLE_MS);
+  }
+
+  /** Credits an outside change to the tracker, unless Git made it. */
+  private credit(file: string): boolean {
+    const change = this.external.get(file);
+    if (!change || changedByGit(change.path, change.at)) return false;
+    this.tracker.noteEdit(file, change.at, this.assistedShare());
+    return change.counts;
+  }
+
+  private settle(): void {
+    const worked = [...this.external.keys()].filter((file) => this.credit(file)).length > 0;
+    this.external.clear();
+    if (worked) this.dispatch([{ type: 'FILE_SAVED', share: this.assistedShare() }]);
   }
 
   private enqueue(uris: readonly vscode.Uri[]): void {
@@ -66,6 +107,7 @@ export class ProblemWatcher implements vscode.Disposable {
     for (const file of this.pending) {
       if (left-- === 0) break;
       this.pending.delete(file);
+      this.credit(file);
       events.push(...this.tracker.update(file, this.problemsOf(file), open.has(file), now));
     }
     if (events.length > 0) this.dispatch(events);

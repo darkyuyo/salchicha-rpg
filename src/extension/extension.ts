@@ -20,6 +20,7 @@ import { exportSave, importSave, resetSave } from './transfer';
 const TICK_MS = 1_000;
 const TICKS_PER_SYNC = 2;
 const IDLE_MS = 2 * 60_000;
+const ASSISTED_SHARE: Record<string, number> = { none: 0, half: 0.5, full: 1 };
 
 let game: Game | undefined;
 
@@ -145,7 +146,7 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
   context.subscriptions.push(
     output,
     status,
-    new ProblemWatcher(tracker, loadSalt(dir), (events) => current.dispatch(events)),
+    new ProblemWatcher(tracker, loadSalt(dir), (events) => current.dispatch(events), () => ASSISTED_SHARE[settings().get('assistedXp', 'half')] ?? 0.5),
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
     vscode.commands.registerCommand('salchichaRpg.openPanel', () => vscode.commands.executeCommand(`${VIEW_ID}.focus`)),
     vscode.commands.registerCommand('salchichaRpg.changeClass', changeClass),

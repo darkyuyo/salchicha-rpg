@@ -5,7 +5,7 @@ Detalles que el plan no fijaba. Se eligió siempre la opción más simple.
 ## Fase 1
 
 - **Archivo abierto** significa que tiene una pestaña. VS Code mantiene documentos cerrados en memoria durante un rato, así que no sirven como señal.
-- **Editado** significa editado dentro de VS Code. Si el archivo cambia en disco (checkout, pull, otra herramienta), el enemigo huye sin dar XP.
+- **Editado** significa editado dentro de VS Code. Si el archivo cambia en disco por Git (checkout, pull), el enemigo huye sin dar XP. Desde la 1.2.0, los cambios de otras herramientas dan XP asistida.
 - **XP por debajo de 12 en la tirada:** 100 %. El redondeo es al entero más cercano (un error con 1 natural da 13).
 - **Dos ventanas:** juega la que tiene el foco. La otra le cede el bloqueo en unos 4 segundos; si una ventana se cuelga, el bloqueo vence a los 10.
 - **Los enemigos no se guardan.** Son el reflejo de los diagnósticos actuales y vuelven a nacer al abrir VS Code.
@@ -44,3 +44,11 @@ Detalles que el plan no fijaba. Se eligió siempre la opción más simple.
 - **De cada perro:** nombre, pelaje, clases, objetos, efectos activos y siesta. **De la partida:** tope diario, límites antitrampa, contadores, misiones, logros y registro.
 - **Máximo seis perros.** Solo gana XP el que está jugando. Despedir a uno pide confirmación, y no se puede despedir al que juega.
 - La siesta avanza aunque el perro no esté jugando.
+
+## XP asistida (1.2.0)
+
+- **Mitad de XP** para lo que cambia en disco dentro de un archivo abierto. VS Code no dice qué herramienta fue, así que vale para cualquiera, no solo Claude.
+- **Decide la última edición:** si el último cambio antes de resolver el problema fue tuyo, la XP es completa.
+- **Solo se reduce la XP de la victoria y de guardar.** El daño a jefes, el botín, los contadores y las misiones no cambian. El límite de guardar por minuto es común.
+- **Los cambios de Git** se reconocen por el reflog, que también registra `git stash`. `git restore` y `git stash pop` no dejan rastro ahí y sí cuentan.
+- **No dan XP por modificar** los archivos de registro (`.log`) ni los que están fuera de la carpeta de trabajo.

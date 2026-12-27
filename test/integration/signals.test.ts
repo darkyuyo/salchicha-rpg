@@ -1,10 +1,10 @@
 import * as assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { Game } from '../../src/extension/game';
-import { startGame, until } from './helpers';
+import { openFile, problem, startGame, totalXp, until } from './helpers';
 
 const workspace = vscode.workspace.workspaceFolders![0]!.uri.fsPath;
 const git = (cwd: string, ...args: string[]): string =>
@@ -55,6 +55,45 @@ suite('señales de Git y de tests', () => {
     git(workspace, 'commit', '-q', '--allow-empty', '-m', 'propio');
     await settle();
     await until('commit', () => game.state.counters.commits === 1);
+  });
+
+  test('una corrección hecha en disco da la mitad, y una hecha por Git nada', async () => {
+    const problems = vscode.languages.createDiagnosticCollection('asistida');
+    const { uri } = (await openFile('ayuda.txt', 'roto\n')).document;
+    git(workspace, 'add', 'ayuda.txt');
+    git(workspace, 'commit', '-qm', 'roto');
+    const goblin = async (message: string): Promise<void> => {
+      problems.set(uri, [problem(message)]);
+      await until('goblin', () => Object.keys(game.state.enemies).length === 1);
+    };
+    const solve = async (change: () => void): Promise<void> => {
+      const changed = new Promise<void>((resolve) => {
+        const listener = vscode.workspace.onDidChangeTextDocument(({ document }) => {
+          if (document.uri.toString() === uri.toString()) (listener.dispose(), resolve());
+        });
+      });
+      change();
+      await changed;
+      problems.delete(uri);
+      await until('end', () => Object.keys(game.state.enemies).length === 0);
+    };
+    // Leaves behind the checkouts of the previous tests.
+    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    await goblin('uno');
+    const { saves } = game.state.counters;
+    await solve(() => writeFileSync(uri.fsPath, 'arreglado\n'));
+    assert.equal(game.state.counters.goblins, 1);
+    assert.ok(game.state.log.some(({ text }) => text.includes('(con ayuda)')));
+    await until('assisted save', () => game.state.counters.saves === saves + 1);
+
+    await goblin('dos');
+    game.state.limits.save = 0;
+    const before = totalXp(game);
+    await solve(() => git(workspace, 'reset', '-q', '--hard'));
+    await new Promise((resolve) => setTimeout(resolve, 3_500));
+    assert.equal(game.state.counters.goblins, 1);
+    assert.equal(totalXp(game), before);
+    problems.dispose();
   });
 
   test('una tarea de test solo cuenta si termina bien', async () => {
