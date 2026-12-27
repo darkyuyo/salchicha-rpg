@@ -21,10 +21,12 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'level5', name: 'Ya no cabe en la cesta', text: 'Llega al nivel 5', done: (s) => topLevel(s) >= 5 },
   { id: 'level10', name: 'Dobla las esquinas por partes', text: 'Llega al nivel 10', done: (s) => topLevel(s) >= 10 },
   { id: 'level20', name: 'Salchicha infinita', text: 'Llega al nivel 20', done: (s) => topLevel(s) >= 20 },
-  { id: 'allClasses', name: 'Crisis vocacional', text: 'Prueba las cinco clases', done: (s) => CLASS_IDS.every((id) => s.classes[id]) },
+  { id: 'allClasses', name: 'Crisis vocacional', text: 'Ten un perro de cada clase', done: (s) => CLASS_IDS.every((id) => [s, ...s.kennel].some(({ activeClass }) => activeClass === id)) },
   { id: 'legendary', name: 'No lo muerdas, es legendario', text: 'Consigue un objeto legendario', done: (s) => s.inventory.some((id) => findItem(id)?.rarity === 'legendary') },
   { id: 'collector', name: 'Síndrome del jardín excavado', text: 'Consigue todos los objetos', done: (s) => s.inventory.length >= ITEMS.length },
   { id: 'tests25', name: 'Certificado de vacunas', text: 'Pasa los tests 25 veces', done: (s) => s.counters.tests >= 25 },
   { id: 'commits50', name: 'Historia con patas', text: 'Haz 50 commits', done: (s) => s.counters.commits >= 50 },
+  { id: 'streak7', name: 'Perro de costumbres', text: 'Llega a 7 días de racha', done: (s) => s.streak.best >= 7 },
+  { id: 'retired', name: 'Reloj de oro y hueso', text: 'Jubila a un perro con honores', done: (s) => s.prestige > 0 },
   { id: 'firstNap', name: 'Pausa activa', text: 'Duerme una siesta forzada', done: (s) => s.counters.naps >= 1 },
 ];

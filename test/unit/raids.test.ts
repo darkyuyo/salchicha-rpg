@@ -128,7 +128,10 @@ describe('logros', () => {
     const sim = new Sim();
     expect(sim.fight()).toContainEqual({ type: 'achievement', id: 'firstGoblin' });
     expect(has(sim.fight(), 'achievement')).toBe(false);
-    for (const classId of CLASS_IDS) sim.send({ type: 'SWITCH_CLASS', classId });
+    for (const classId of CLASS_IDS.slice(1)) {
+      expect(sim.state.achievements).not.toHaveProperty('allClasses');
+      sim.send({ type: 'ADD_DOG', name: classId, coat: 'cream', classId });
+    }
     expect(sim.state.achievements).toHaveProperty('allClasses');
     expect(new Set(ACHIEVEMENTS.map(({ id }) => id)).size).toBe(ACHIEVEMENTS.length);
   });

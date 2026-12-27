@@ -17,7 +17,7 @@ interface Puff { x: number; y: number; age: number }
 /** Frames that each effect keeps the stage before the next one starts. */
 const LENGTH: Record<Effect['type'], number> = {
   spawn: 1, roll: 13, attack: 9, flee: 3, hurt: 5, heal: 5, xp: 5, levelUp: 18, loot: 14, dodge: 5, ability: 12, sleep: 4,
-  bossSpawn: 12, bossHit: 6, bossDown: 20, bossFlee: 10, quest: 10, achievement: 10, wake: 4,
+  bossSpawn: 12, bossHit: 6, bossDown: 20, bossFlee: 10, quest: 10, achievement: 10, wake: 4, kibble: 5, retire: 18,
 };
 const MAX_QUEUE = 16;
 
@@ -296,7 +296,11 @@ export class Scene {
       case 'achievement':
         this.act('levelUp', 1);
         break;
+      case 'kibble':
+        this.float(`+${effect.amount}`, 34, DOG_Y, 'kibble');
+        break;
       case 'levelUp':
+      case 'retire':
         this.act('levelUp', 2);
         break;
       case 'sleep':

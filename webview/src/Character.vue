@@ -10,6 +10,7 @@ import type { Snapshot } from '../../src/shared/messages';
 import DogPreview from './DogPreview.vue';
 import { act } from './host';
 import { dogLook } from './scene';
+import Retirement from './Retirement.vue';
 import SpriteIcon from './SpriteIcon.vue';
 
 const props = defineProps<{ snapshot: Snapshot; classId: ClassId }>();
@@ -35,6 +36,7 @@ const look = computed(() => dogLook(props.snapshot));
 <template>
   <div v-if="look" class="stage"><DogPreview :look="look" :scale="3" /></div>
   <p><strong>{{ def.name }}</strong>. {{ def.passive.text }}.</p>
+  <Retirement :snapshot="snapshot" :class-id="classId" />
 
   <section>
     <h2>Stats</h2>

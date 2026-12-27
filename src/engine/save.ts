@@ -3,7 +3,8 @@ import { ACHIEVEMENTS } from './achievements';
 import { findItem } from './items';
 import { MAX_LEVEL, maxHp, newClassProgress, xpForNextLevel } from './progression';
 import { QUESTS } from './quests';
-import { createInitialState, emptyCharacter, MAX_DOGS, SAVE_VERSION } from './state';
+import { createInitialState, emptyBuffs, emptyCharacter, MAX_DOGS, SAVE_VERSION } from './state';
+import { emptyStreak, isDate } from './streak';
 import { TALENTS } from './talents';
 import { CLASS_IDS, COATS, GEAR_SLOTS, type Character, type ClassId, type ClassProgress, type GameState } from './types';
 
@@ -40,6 +41,11 @@ export const migrations: Record<number, (save: Json) => Json> = {
   },
   // Version 4 added more dogs.
   3: (save) => ({ ...save, dogId: 1, kennel: [] }),
+  // Version 5 added the shop, the streak and retirement.
+  4: (save) => {
+    const upgrade = (dog: Json): Json => ({ ...dog, prestige: 0, buffs: { ...emptyBuffs(), ...object(dog['buffs'], 'efectos') } });
+    return { ...upgrade(save), kennel: list(save['kennel'], 'perrera', MAX_DOGS - 1, (dog) => upgrade(object(dog, 'perro'))), kibble: 0, streak: emptyStreak() };
+  },
 };
 
 class InvalidSave extends Error {}
@@ -100,10 +106,12 @@ function parseProgress(classId: ClassId, value: unknown, inventory: readonly str
 
 function parseCharacter(raw: Json): Character {
   const state = emptyCharacter();
+  state.prestige = integer(raw['prestige'], 'jubilaciones');
   if (raw['dog'] !== null) {
     const dog = object(raw['dog'], 'perro');
     const name = cleanName(string(dog['name'], 'nombre', 200));
     state.dog = { name: name || fail('el nombre está vacío'), coat: oneOf(dog['coat'], COATS, 'pelaje') };
+    if (state.dog.coat === 'golden' && state.prestige === 0) fail('el pelaje dorado llegó antes de tiempo');
     state.activeClass = oneOf(raw['activeClass'], CLASS_IDS, 'clase');
   }
   state.inventory = list(raw['inventory'], 'inventario', 500, (id) => findItem(string(id, 'objeto', 64))?.id ?? fail('hay un objeto desconocido'));
@@ -129,6 +137,11 @@ function parseCurrent(raw: Json): GameState {
   });
   if (!state.dog && state.kennel.length > 0) fail('ningún perro está jugando');
   if (new Set([state.dogId, ...state.kennel.map(({ id }) => id)]).size !== state.kennel.length + 1) fail('hay perros repetidos');
+  state.kibble = integer(raw['kibble'], 'croquetas');
+  const streak = object(raw['streak'], 'racha');
+  const last = string(streak['last'], 'fecha de la racha', 10);
+  if (last !== '' && !isDate(last)) fail('la fecha de la racha no es válida');
+  state.streak = { days: integer(streak['days'], 'racha'), best: integer(streak['best'], 'racha'), last };
   const daily = object(raw['daily'], 'progreso diario');
   state.daily = {
     date: string(daily['date'], 'fecha', 10), xp: number(daily['xp'], 'xp diaria'),

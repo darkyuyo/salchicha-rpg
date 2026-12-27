@@ -17,6 +17,7 @@ export const COAT_COLORS: Record<string, Record<string, string>> = {
   brown: { b: '#a8622f', s: '#7c4220', h: '#c98247', t: '#e2ab70', d: '#6b3519' },
   blackTan: { b: '#4b434d', s: '#352e38', h: '#6a606c', t: '#c9823f', d: '#2e2731' },
   cream: { b: '#ecd3a3', s: '#cda972', h: '#f8e9c9', t: '#fff4de', d: '#c08c52' },
+  golden: { b: '#f2b61f', s: '#c27f12', h: '#ffe066', t: '#fff6b8', d: '#a35f0c' },
 };
 
 /** Pads the rows so that hand-written matrices do not need trailing dots. */

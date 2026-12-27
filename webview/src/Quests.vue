@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { ACHIEVEMENTS } from '../../src/engine/achievements';
 import { QUEST_XP, questProgress, questsFor } from '../../src/engine/quests';
+import { currentStreak, REST_DAYS, streakKibble } from '../../src/engine/streak';
 import type { Snapshot } from '../../src/shared/messages';
 import Meter from './Meter.vue';
 
@@ -12,10 +13,18 @@ const quests = computed(() => questsFor(state.value.daily.date).map((quest) => (
 })));
 const achievements = computed(() => ACHIEVEMENTS.map((entry) => ({ ...entry, at: state.value.achievements[entry.id] })));
 const earned = computed(() => achievements.value.filter(({ at }) => at !== undefined).length);
+const streak = computed(() => currentStreak(state.value.streak, state.value.daily.date));
+const today = computed(() => state.value.streak.last === state.value.daily.date);
+const days = (count: number): string => (count === 1 ? '1 día' : `${count} días`);
 const day = (at: number): string => new Date(at).toLocaleDateString('es');
 </script>
 
 <template>
+  <section>
+    <h2>Racha: {{ days(streak) }}</h2>
+    <p>{{ today ? 'Hoy ya cuenta. Mañana' : 'Si programas hoy' }}: +{{ streakKibble(streak + 1) }} croquetas.</p>
+    <p class="muted">Descansar hasta {{ REST_DAYS }} días seguidos no la rompe. Mejor racha: {{ days(state.streak.best) }}.</p>
+  </section>
   <section>
     <h2>Misiones de hoy</h2>
     <p class="muted">Cada una da {{ QUEST_XP }} XP. Se renuevan a medianoche.</p>

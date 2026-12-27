@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyEvents, MINUTE, SLEEP_MS } from '../../src/engine/engine';
 import { bodyExtra, MAX_LEVEL, maxHp, statModifier, statsFor, xpForNextLevel } from '../../src/engine/progression';
 import { rollDie, seededRng } from '../../src/engine/rng';
+import { parseViewMessage } from '../../src/shared/messages';
 import { Sim, xpOf } from './helpers';
 
 describe('progresión', () => {
@@ -119,14 +120,8 @@ describe('vida', () => {
 });
 
 describe('clases', () => {
-  it('cambiar de clase conserva el progreso de cada una', () => {
-    const sim = new Sim();
-    sim.fight();
-    const before = { ...sim.hero };
-    sim.send({ type: 'SWITCH_CLASS', classId: 'mage' });
-    expect(sim.hero).toMatchObject({ level: 1, xp: 0 });
-    sim.send({ type: 'SWITCH_CLASS', classId: 'warrior' });
-    expect(sim.hero).toEqual(before);
+  it('no se cambian desde el panel', () => {
+    expect(parseViewMessage({ type: 'action', event: { type: 'SWITCH_CLASS', classId: 'mage' } })).toBeNull();
   });
 
   it('nunca modifica el estado que recibe', () => {

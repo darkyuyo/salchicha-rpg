@@ -48,7 +48,11 @@ try {
   await frame.locator('.log').waitFor();
 
   await page.keyboard.press('Control+P');
-  await page.keyboard.type('paseo.ts');
+  // Keys pressed before the box is ready are lost.
+  const search = page.locator('.quick-input-widget input[type=text]').first();
+  await search.waitFor();
+  await search.fill('paseo.ts');
+  await page.locator('.quick-input-list .monaco-list-row', { hasText: 'paseo.ts' }).first().waitFor();
   await page.waitForTimeout(600);
   await page.keyboard.press('Enter');
   await page.locator('.squiggly-error').first().waitFor({ state: 'attached', timeout: 40_000 });

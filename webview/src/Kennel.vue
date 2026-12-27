@@ -35,16 +35,16 @@ onMounted(() => title.value?.focus());
       <h1 ref="title" tabindex="-1">Tus perros</h1>
       <button type="button" class="secondary" @click="emit('close')">Volver</button>
     </div>
-    <p class="muted">Cada perro tiene sus clases, niveles y objetos. El tope diario, las misiones y los logros son de todos.</p>
+    <p class="muted">Cada perro tiene su clase, nivel y objetos. El tope diario, las misiones, los logros, las croquetas y la racha son de todos.</p>
     <ul>
       <li v-for="dog in dogs" :key="dog.id" class="card">
         <DogPreview :look="dog.look" :scale="2" still />
         <strong>{{ dog.name }}</strong>
         <small>{{ dog.text }}</small>
         <p v-if="dog.active" class="muted">Jugando ahora</p>
-        <div v-else class="choices">
-          <button type="button" :aria-label="`Jugar con ${dog.name}`" @click="act({ type: 'SWITCH_DOG', id: dog.id })">Jugar</button>
-          <button type="button" class="secondary" :aria-label="`Despedir a ${dog.name}`" @click="act({ type: 'REMOVE_DOG', id: dog.id })">Despedir</button>
+        <div class="choices">
+          <button v-if="!dog.active" type="button" :aria-label="`Jugar con ${dog.name}`" @click="act({ type: 'SWITCH_DOG', id: dog.id })">Jugar</button>
+          <button type="button" class="secondary" :aria-label="`Eliminar a ${dog.name}`" @click="act({ type: 'REMOVE_DOG', id: dog.id })">Eliminar</button>
         </div>
       </li>
     </ul>

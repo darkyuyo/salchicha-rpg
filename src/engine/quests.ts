@@ -1,3 +1,4 @@
+import { hashText } from './rng';
 import type { Counters, GameState } from './types';
 
 export const QUEST_XP = 50;
@@ -23,15 +24,9 @@ export const QUESTS: readonly QuestDef[] = [
   { id: 'xp', name: 'Paseo largo', text: 'Gana 200 XP', goal: 200, progress: (_, xp) => xp },
 ];
 
-function hash(text: string): number {
-  let value = 2166136261;
-  for (const char of text) value = Math.imul(value ^ char.charCodeAt(0), 16777619);
-  return value >>> 0;
-}
-
 /** The date alone decides the quests, so every window agrees. */
 export function questsFor(date: string): QuestDef[] {
-  return [...QUESTS].map((quest) => ({ quest, order: hash(`${date}/${quest.id}`) })).sort((a, b) => a.order - b.order).slice(0, QUESTS_PER_DAY).map(({ quest }) => quest);
+  return [...QUESTS].map((quest) => ({ quest, order: hashText(`${date}/${quest.id}`) })).sort((a, b) => a.order - b.order).slice(0, QUESTS_PER_DAY).map(({ quest }) => quest);
 }
 
 export function questProgress({ counters, daily }: Pick<GameState, 'counters' | 'daily'>, quest: QuestDef): number {

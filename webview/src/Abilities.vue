@@ -18,13 +18,16 @@ const buttons = computed(() => (['ability', 'ultimate'] as AbilitySlot[]).map((s
   return { slot, block, ...CLASSES[props.classId][slot] };
 }));
 
-const BUFF_NAMES = { warCry: 'Ladrido de Guerra', imp: 'Diablillo', vanish: 'Desaparecido' } as const;
+const BUFF_NAMES = { warCry: 'Ladrido de Guerra', imp: 'Diablillo', vanish: 'Desaparecido', feast: 'Festín' } as const;
 const buffs = computed(() => {
   const { buffs: active } = props.snapshot.state;
   const timed = (Object.keys(BUFF_NAMES) as (keyof typeof BUFF_NAMES)[])
     .filter((key) => active[key] > now.value)
-    .map((key) => `${BUFF_NAMES[key]}: ${Math.ceil((active[key] - now.value) / 1000)} s`);
-  return active.sureCrit > 0 ? [...timed, 'Próxima tirada: crítico'] : timed;
+    .map((key) => {
+      const left = active[key] - now.value;
+      return `${BUFF_NAMES[key]}: ${left > 60_000 ? `${Math.ceil(left / 60_000)} min` : `${Math.ceil(left / 1000)} s`}`;
+    });
+  return active.sureCrit > 0 || active.luckyBone > 0 ? [...timed, 'Próxima tirada: crítico'] : timed;
 });
 // The button stays focusable while blocked, so its reason can be read.
 const use = (slot: AbilitySlot, block: string | null): void => {

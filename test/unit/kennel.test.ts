@@ -37,14 +37,40 @@ it('la siesta es de cada perro y avanza mientras descansa', () => {
   expect(sim.hero.hp).toBe(maxHp('warrior', sim.hero));
 });
 
-it('hay un máximo, y solo se despide a los que descansan', () => {
+it('hay un máximo, y no se toca a quien no existe', () => {
   const sim = new Sim();
   for (let i = 0; i < 10; i++) sim.send(add(`Perro ${i}`));
   expect(sim.state.kennel).toHaveLength(MAX_DOGS - 1);
-  sim.send({ type: 'REMOVE_DOG', id: sim.state.dogId }, { type: 'REMOVE_DOG', id: 99 }, { type: 'SWITCH_DOG', id: 99 });
+  sim.send({ type: 'REMOVE_DOG', id: 99 }, { type: 'SWITCH_DOG', id: 99 });
   expect(sim.state.kennel).toHaveLength(MAX_DOGS - 1);
   sim.send({ type: 'REMOVE_DOG', id: 1 });
   expect(sim.state.kennel.map(({ id }) => id)).not.toContain(1);
+});
+
+it('eliminar al que juega da el turno a otro', () => {
+  const sim = new Sim();
+  sim.fight();
+  const { classes } = structuredClone(sim.state);
+  sim.send(add('Luna'));
+  sim.send({ type: 'REMOVE_DOG', id: 2 });
+  expect(sim.state).toMatchObject({ dogId: 1, dog: { name: 'Frank' }, activeClass: 'warrior', classes, kennel: [] });
+  expect(sim.state.log.at(-1)?.text).toContain('Luna');
+});
+
+it('eliminar al último deja la casa vacía, pero no lo ganado, y se puede empezar otra vez', () => {
+  const sim = new Sim().roll(20);
+  sim.fight();
+  for (let i = 0; i < 10; i++) sim.spawn();
+  sim.state.kibble = 40;
+  const { achievements, streak, counters } = structuredClone(sim.state);
+  sim.send({ type: 'REMOVE_DOG', id: 1 });
+  expect(sim.state).toMatchObject({ dog: null, activeClass: null, classes: {}, inventory: [], boss: null, kibble: 40, achievements, streak, counters });
+  expect(parseSave(serializeSave(sim.state))).toMatchObject({ ok: true, state: { dog: null, kibble: 40 } });
+  sim.send({ type: 'TICK', active: true }, { type: 'FILE_SAVED' }, { type: 'REMOVE_DOG', id: 1 });
+  sim.send({ type: 'CREATE_DOG', name: 'Nala', coat: 'cream', classId: 'cleric' });
+  expect(sim.state).toMatchObject({ dog: { name: 'Nala' }, activeClass: 'cleric', kennel: [], daily: { xp: 50 } });
+  expect(sim.hero).toMatchObject({ level: 1, xp: 0 });
+  expect(sim.state.boss).not.toBeNull();
 });
 
 it('se guardan, se validan y la versión 3 se migra', () => {

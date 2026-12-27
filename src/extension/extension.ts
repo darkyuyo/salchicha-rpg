@@ -4,9 +4,9 @@ import { abilityBlock } from '../engine/abilities';
 import { CLASSES } from '../engine/classes';
 import { DiagnosticsTracker } from '../engine/diagnostics';
 import { BOSS_NAMES } from '../engine/flavor';
-import { DEFAULT_DAILY_XP_CAP, maxHp } from '../engine/progression';
+import { DEFAULT_DAILY_XP_CAP, MAX_LEVEL, maxHp } from '../engine/progression';
 import { systemRng } from '../engine/rng';
-import { CLASS_IDS, type AbilitySlot, type Effect, type GameEvent } from '../engine/types';
+import { type AbilitySlot, type Effect, type GameEvent } from '../engine/types';
 import { toSnapshot, trimEffects, type HostMessage } from '../shared/messages';
 import { Game } from './game';
 import { watchCommits } from './git';
@@ -66,6 +66,7 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
   };
   const panel = new PanelProvider(context.extensionUri, () => message([]), (event) => {
     if (event.type === 'REMOVE_DOG') void removeDog(event.id);
+    else if (event.type === 'RETIRE') void retire();
     else play(event);
   });
 
@@ -76,6 +77,7 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
     const name = current.state.dog?.name ?? 'Tu perro';
     const news = effects.flatMap((effect) => {
       if (effect.type === 'levelUp') return [`¡${name} llegó al nivel ${effect.level}!`];
+      if (effect.type === 'retire') return [`¡${name} se jubila con honores y vuelve al nivel 1!`];
       if (effect.type === 'bossSpawn') return [`¡Aparece ${BOSS_NAMES[effect.kind]}!`];
       if (effect.type === 'bossDown') return [`¡${name} venció a ${BOSS_NAMES[effect.kind]}!`];
       return [];
@@ -98,10 +100,21 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
   }
 
   async function removeDog(id: number): Promise<void> {
-    const name = current.state.kennel.find((entry) => entry.id === id)?.dog?.name;
+    const { state } = current;
+    const name = (id === state.dogId ? state : state.kennel.find((entry) => entry.id === id))?.dog?.name;
     if (!name) return;
     const detail = 'Se pierden sus niveles y objetos. No se puede deshacer.';
-    if ((await vscode.window.showWarningMessage(`¿Despedir a ${name}?`, { modal: true, detail }, 'Despedir')) === 'Despedir') play({ type: 'REMOVE_DOG', id });
+    if ((await vscode.window.showWarningMessage(`¿Eliminar a ${name}?`, { modal: true, detail }, 'Eliminar')) === 'Eliminar') play({ type: 'REMOVE_DOG', id });
+  }
+
+  async function retire(): Promise<void> {
+    const { dog, dogId, activeClass, classes } = current.state;
+    if (!dog || !activeClass || (classes[activeClass]?.level ?? 0) < MAX_LEVEL) return;
+    const detail = `${CLASSES[activeClass].name} vuelve al nivel 1 y pierde sus talentos y su subclase. Conserva los objetos y las croquetas. No se puede deshacer.`;
+    if ((await vscode.window.showWarningMessage(`¿Jubilar a ${dog.name} con honores?`, { modal: true, detail }, 'Jubilar')) !== 'Jubilar') return;
+    // Another window may have changed the dog while the question was open.
+    current.sync(vscode.window.state.focused);
+    if (current.state.dogId === dogId) play({ type: 'RETIRE' });
   }
 
   async function changeDog(): Promise<void> {
@@ -117,18 +130,6 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
     }));
     const choice = await vscode.window.showQuickPick(items, { title: 'Cambiar de perro', placeHolder: `Ahora juega ${current.state.dog?.name}` });
     if (choice) play({ type: 'SWITCH_DOG', id: choice.id });
-  }
-
-  async function changeClass(): Promise<void> {
-    if (!current.state.dog) return void vscode.commands.executeCommand(`${VIEW_ID}.focus`);
-    const items = CLASS_IDS.map((classId) => ({
-      classId,
-      label: CLASSES[classId].name,
-      description: `Nivel ${current.state.classes[classId]?.level ?? 1}${classId === current.state.activeClass ? ' (actual)' : ''}`,
-      detail: CLASSES[classId].tagline,
-    }));
-    const choice = await vscode.window.showQuickPick(items, { title: 'Cambiar de clase', placeHolder: 'Cada clase conserva su propio progreso' });
-    if (choice) play({ type: 'SWITCH_CLASS', classId: choice.classId });
   }
 
   function useAbility(slot: AbilitySlot): void {
@@ -149,7 +150,6 @@ export function activate(context: vscode.ExtensionContext): { game: Game } | und
     new ProblemWatcher(tracker, loadSalt(dir), (events) => current.dispatch(events), () => ASSISTED_SHARE[settings().get('assistedXp', 'half')] ?? 0.5),
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
     vscode.commands.registerCommand('salchichaRpg.openPanel', () => vscode.commands.executeCommand(`${VIEW_ID}.focus`)),
-    vscode.commands.registerCommand('salchichaRpg.changeClass', changeClass),
     vscode.commands.registerCommand('salchichaRpg.changeDog', changeDog),
     vscode.commands.registerCommand('salchichaRpg.useAbility', () => useAbility('ability')),
     vscode.commands.registerCommand('salchichaRpg.useUltimate', () => useAbility('ultimate')),

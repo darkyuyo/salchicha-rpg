@@ -58,7 +58,7 @@ writeFileSync('assets/icon.png', icon.png());
 const S = 3;
 const rowsOf: { look: DogLook; animation: Animation }[] = [];
 const classes = ['warrior', 'mage', 'warlock', 'rogue', 'cleric'];
-const coats = Object.keys(COAT_COLORS);
+const coats = Object.keys(COAT_COLORS).filter((coat) => coat !== 'golden');
 (Object.keys(ANIMATIONS) as Animation[]).forEach((animation, i) =>
   rowsOf.push({ look: { coat: coats[i % 3]!, classId: classes[i % 5]!, extra: i }, animation }));
 const cellW = FRAME_W * S + 4;
@@ -88,6 +88,7 @@ for (let i = 0; i < 7; i++) {
   const [head, body, weapon, collar] = [0, 7, 14, 21].map((slot) => itemIds[slot + i]!) as [string, string, string, string];
   drawDog({ coat: coats[i % 3]!, classId: 'warrior', extra: i, gear: { head, body, weapon, collar } }, 'idle', 0, i * cellW, y);
 }
+drawDog({ coat: 'golden', classId: '', extra: 10 }, 'idle', 0, 7 * cellW, y);
 y += cellH;
 const strip = (names: string[], top: number): void => {
   let x = 4;

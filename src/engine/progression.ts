@@ -3,6 +3,10 @@ import { collectMods } from './mods';
 import type { ClassId, ClassProgress, Stats } from './types';
 
 export const MAX_LEVEL = 20;
+/** Permanent XP bonus of each retirement, up to a limit. */
+export const PRESTIGE_XP = 0.05;
+export const MAX_PRESTIGE_BONUS = 5;
+export const prestigeXp = (prestige: number): number => PRESTIGE_XP * Math.min(prestige, MAX_PRESTIGE_BONUS);
 export const DEFAULT_DAILY_XP_CAP = 1500;
 
 export const xpForNextLevel = (level: number): number => Math.round(100 * level ** 1.5);

@@ -18,6 +18,13 @@ export function seededRng(seed: number): Rng {
 
 export const rollDie = (rng: Rng, sides: number): number => Math.floor(rng.next() * sides) + 1;
 
+/** Stable number for a text (FNV-1a). */
+export function hashText(text: string): number {
+  let value = 2166136261;
+  for (const char of text) value = Math.imul(value ^ char.charCodeAt(0), 16777619);
+  return value >>> 0;
+}
+
 export function pick<T>(rng: Rng, items: readonly T[]): T {
   const item = items[Math.floor(rng.next() * items.length)];
   if (item === undefined) throw new Error('pick() needs a non-empty list');

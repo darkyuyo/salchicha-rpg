@@ -44,15 +44,27 @@ Lo que otra herramienta corrige o modifica en un archivo que tienes abierto en u
 | Pícaro | Crítico con 19 o 20 | Mordida por la Espalda | Desaparecer |
 | Clérigo | Se cura si pasan los tests | Lamido Sagrado | Milagro Perruno |
 
-Cada clase guarda su nivel, talentos y equipo. Puedes cambiar cuando quieras.
+La clase se elige al crear el perro y no se puede cambiar. Para probar otra, adopta otro perro.
+
+### Croquetas y tienda
+
+Los objetos repetidos (5 a 150, según su rareza), los jefes (50) y la racha de días dan croquetas. En la pestaña **Tienda** se cambian por provisiones, objetos en oferta o la Pelota del Olvido, que permite elegir de nuevo los talentos del perro.
+
+### Racha
+
+Cada día que programas suma a la racha y da de 5 a 25 croquetas. Descansar hasta dos días seguidos no la rompe, así que el fin de semana es libre.
+
+### Jubilación
+
+En el nivel 20 puedes jubilar a tu salchicha desde **Personaje**. Vuelve al nivel 1 con la misma clase, sin talentos ni subclase, y gana 5 % de XP para siempre, hasta 25 % con cinco jubilaciones. La primera también da el pelaje dorado. Los objetos se conservan.
 
 ### Varios perros
 
-El botón **Perros** permite adoptar hasta seis y elegir con cuál jugar. Cada uno tiene sus clases, niveles y objetos. El tope diario, las misiones y los logros son compartidos.
+El botón **Perros** permite adoptar hasta seis y elegir con cuál jugar. También permite eliminar a cualquiera, incluso al que está jugando. Cada uno tiene su clase, nivel y objetos. El tope diario, las misiones, los logros, las croquetas y la racha son compartidos.
 
 ## Comandos
 
-Todos están en la paleta de comandos, bajo **Salchicha RPG**: abrir panel, usar habilidad, usar definitiva, cambiar de perro, cambiar de clase, modo concentración, exportar partida, importar partida y reiniciar partida.
+Todos están en la paleta de comandos, bajo **Salchicha RPG**: abrir panel, usar habilidad, usar definitiva, cambiar de perro, modo concentración, exportar partida, importar partida y reiniciar partida.
 
 ## Ajustes
 
@@ -90,7 +102,7 @@ npm run test:ui           # panel en Edge o Chrome, tres temas a 250 px
 npm run test:integration  # dentro de VS Code (lo descarga la primera vez)
 npm run test:vscode       # una partida completa manejando VS Code
 npm run package           # genera el .vsix
-code --install-extension salchicha-rpg-1.1.0.vsix
+code --install-extension salchicha-rpg-1.4.0.vsix
 ```
 
 El plan original está en [PLAN.md](PLAN.md) y las decisiones tomadas, en [DECISIONES.md](DECISIONES.md).

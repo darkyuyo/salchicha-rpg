@@ -1,7 +1,9 @@
 export const CLASS_IDS = ['warrior', 'mage', 'warlock', 'rogue', 'cleric'] as const;
 export type ClassId = (typeof CLASS_IDS)[number];
 
-export const COATS = ['brown', 'blackTan', 'cream'] as const;
+export const BASE_COATS = ['brown', 'blackTan', 'cream'] as const;
+/** The golden coat is only for dogs that retired at least once. */
+export const COATS = [...BASE_COATS, 'golden'] as const;
 export type Coat = (typeof COATS)[number];
 
 export const STAT_IDS = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
@@ -56,6 +58,16 @@ export interface Buffs {
   vanish: number;
   /** Lasts until the next roll, so it is a flag: 1 or 0. */
   sureCrit: number;
+  /** Bought in the shop, so retiring does not lose them. The bone is a flag, like `sureCrit`. */
+  feast: number;
+  luckyBone: number;
+}
+
+export interface Streak {
+  days: number;
+  best: number;
+  /** Local date of the last day that counted, or an empty string. */
+  last: string;
 }
 
 export interface LogEntry {
@@ -87,6 +99,8 @@ export interface Character {
   /** Unique items, shared by every class of the dog. */
   inventory: string[];
   buffs: Buffs;
+  /** Times it retired at the maximum level. */
+  prestige: number;
 }
 
 export interface RestingDog extends Character {
@@ -98,6 +112,9 @@ export interface GameState extends Character {
   version: number;
   dogId: number;
   kennel: RestingDog[];
+  /** Currency of the house, shared by every dog. */
+  kibble: number;
+  streak: Streak;
   /** `start` keeps the counters at the first moment of the day; `quests`, the finished ones. */
   daily: { date: string; xp: number; start: Counters; quests: string[] };
   /** Achievement id -> moment when it was earned. */
@@ -123,13 +140,17 @@ export type GameEvent =
   /** Unlike CREATE_DOG, it needs a first dog, which goes to rest. */
   | { type: 'ADD_DOG'; name: string; coat: Coat; classId: ClassId }
   | { type: 'SWITCH_DOG'; id: number }
+  /** The one that is playing may leave too: another takes its place, if there is any. */
   | { type: 'REMOVE_DOG'; id: number }
-  | { type: 'SWITCH_CLASS'; classId: ClassId }
   | { type: 'USE_ABILITY'; slot: AbilitySlot }
   | { type: 'CHOOSE_TALENT'; level: number; option: 0 | 1 }
   | { type: 'CHOOSE_SUBCLASS'; subclass: string }
   | { type: 'EQUIP'; itemId: string }
   | { type: 'UNEQUIP'; slot: GearSlot }
+  /** A product of the shop or an item of today's offer. */
+  | { type: 'BUY'; id: string }
+  | { type: 'RETIRE' }
+  | { type: 'CHANGE_COAT'; coat: Coat }
   /** `share` is the part of the XP that is paid when another tool made the change. */
   | { type: 'FILE_SAVED'; share?: number }
   | { type: 'TESTS_PASSED' }
@@ -152,6 +173,8 @@ export type Effect =
   | { type: 'xp'; amount: number }
   | { type: 'levelUp'; level: number }
   | { type: 'loot'; itemId: string; rarity: Rarity }
+  | { type: 'kibble'; amount: number }
+  | { type: 'retire'; stars: number }
   | { type: 'dodge' }
   | { type: 'ability'; classId: ClassId; slot: AbilitySlot }
   | { type: 'bossSpawn'; kind: BossKind }

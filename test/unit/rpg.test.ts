@@ -141,15 +141,15 @@ describe('subclases y talentos', () => {
     expect(Object.keys(TALENTS).map(Number)).toEqual([2, 4, 6, 8, 10, 12, 14, 16, 18, 20]);
   });
 
-  it('cada clase conserva talentos, equipo y enfriamientos', () => {
+  it('cada perro conserva talentos, equipo y enfriamientos', () => {
     const sim = hero('rogue', 6);
     sim.state.inventory = ['stick'];
     sim.send({ type: 'CHOOSE_TALENT', level: 2, option: 1 }, { type: 'CHOOSE_SUBCLASS', subclass: 'assassin' }, { type: 'EQUIP', itemId: 'stick' }, { type: 'USE_ABILITY', slot: 'ability' });
     const before = structuredClone(sim.hero);
-    sim.send({ type: 'SWITCH_CLASS', classId: 'cleric' });
+    sim.send({ type: 'ADD_DOG', name: 'Luna', coat: 'cream', classId: 'cleric' });
     expect(sim.hero).toMatchObject({ level: 1, subclass: null, talents: {}, equipment: { weapon: null } });
     expect(sim.state.buffs.sureCrit).toBe(0);
-    sim.send({ type: 'SWITCH_CLASS', classId: 'rogue' });
+    sim.send({ type: 'SWITCH_DOG', id: 1 });
     expect(sim.hero).toEqual(before);
   });
 });

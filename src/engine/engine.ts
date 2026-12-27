@@ -4,11 +4,13 @@ import { CLASSES, SUBCLASS_LEVEL } from './classes';
 import { BOSS_ARRIVES, BOSS_NAMES, COMMIT_LINES, DODGE_LINES, ENEMY_NAMES, FLEE_LINES, HURT_LINES, REPEAT_LINES, ROLL_LINES, TEST_LINES } from './flavor';
 import { findItem, RARITY_NAMES, rollItem } from './items';
 import { collectMods, type Mods } from './mods';
-import { MAX_LEVEL, mainModifier, maxHp, newClassProgress, xpForNextLevel } from './progression';
+import { MAX_LEVEL, mainModifier, maxHp, newClassProgress, prestigeXp, xpForNextLevel } from './progression';
 import { QUEST_XP, questProgress, questsFor } from './quests';
 import { pick, rollDie } from './rng';
+import { BOSS_KIBBLE, buyBlock, DUPLICATE_KIBBLE, FEAST_MS, FEAST_XP, isProduct, priceOf, PRODUCTS } from './shop';
+import { emptyBuffs, emptyCharacter, MAX_DOGS } from './state';
+import { extendStreak, streakKibble } from './streak';
 import { TALENTS } from './talents';
-import { emptyCharacter, MAX_DOGS } from './state';
 import { BOSS_KINDS } from './types';
 import type {
   AbilitySlot, BossKind, Buffs, Counters, ClassId, ClassProgress, Effect, EngineContext, EngineResult, EnemyKind, GameEvent, GameState, Rarity, RollQuality,
@@ -31,7 +33,6 @@ const BOSS_PULSE_MS = 5_000;
 const BOSS_DAMAGE = 3;
 const BOSS_COUNTER = { hydra: 'hydras', dragon: 'dragons', lich: 'liches' } as const satisfies Record<BossKind, keyof Counters>;
 const LOOT_CHANCE = 0.1;
-const DUPLICATE_XP = 15;
 const MAX_DODGE = 0.6;
 const IMP_XP = 0.2;
 const ENEMY_DAMAGE: Record<EnemyKind, number> = { slime: 1, goblin: 2 };
@@ -58,7 +59,7 @@ class Turn {
     return this.state.sleepUntil !== null && this.ctx.now < this.state.sleepUntil;
   }
 
-  buff(name: Exclude<keyof Buffs, 'sureCrit'>): boolean {
+  buff(name: Exclude<keyof Buffs, 'sureCrit' | 'luckyBone'>): boolean {
     return this.state.buffs[name] > this.ctx.now;
   }
 
@@ -118,7 +119,8 @@ class Turn {
   gainXp(amount: number): number {
     const { hero, state, ctx } = this;
     if (!hero || hero.progress.level >= MAX_LEVEL) return 0;
-    const wanted = Math.round(this.asleep ? amount / 2 : amount);
+    const boosted = amount * (1 + prestigeXp(state.prestige) + (this.buff('feast') ? FEAST_XP : 0));
+    const wanted = Math.round(this.asleep ? boosted / 2 : boosted);
     const gained = Math.max(0, Math.min(wanted, ctx.dailyXpCap - state.daily.xp));
     if (gained === 0) return 0;
 
@@ -135,6 +137,23 @@ class Turn {
     }
     if (progress.level >= MAX_LEVEL) progress.xp = 0;
     return gained;
+  }
+
+  private gainKibble(amount: number): void {
+    this.state.kibble += amount;
+    this.effects.push({ type: 'kibble', amount });
+  }
+
+  /** Any real work makes the day count, even when it pays no XP. */
+  private countDay(): void {
+    const next = extendStreak(this.state.streak, this.ctx.today);
+    if (!next) return;
+    this.state.streak = next.streak;
+    if (!next.paid) return;
+    const { days } = next.streak;
+    const amount = streakKibble(days);
+    this.gainKibble(amount);
+    this.log(`${days === 1 ? 'Primer día de racha' : `Racha de ${days} días`}. +${amount} croquetas.`);
   }
 
   private get errors(): number {
@@ -166,7 +185,8 @@ class Turn {
       return;
     }
     state.limits.boss = ctx.now;
-    this.log(`¡${name} cae! ${this.dogName} posa para la foto. +${this.gainXp(BASE_XP.boss)} XP.`);
+    this.log(`¡${name} cae! ${this.dogName} posa para la foto. +${this.gainXp(BASE_XP.boss)} XP y ${BOSS_KIBBLE} croquetas.`);
+    this.gainKibble(BOSS_KIBBLE);
     this.drop('rare');
   }
 
@@ -212,8 +232,11 @@ class Turn {
   }
 
   roll(hero: NonNullable<Turn['hero']>): { nat: number; total: number; quality: RollQuality } {
-    const sure = this.state.buffs.sureCrit > 0;
-    this.state.buffs.sureCrit = 0;
+    const { buffs } = this.state;
+    const sure = buffs.sureCrit > 0 || buffs.luckyBone > 0;
+    // The ability goes first: the bone costs kibble.
+    if (buffs.sureCrit > 0) buffs.sureCrit = 0;
+    else buffs.luckyBone = 0;
     const nat = sure ? 20 : rollDie(this.ctx.rng, 20);
     const total = nat + mainModifier(hero.classId, hero.progress) + hero.mods.rollBonus;
     const quality: RollQuality = nat === 1 ? 'fumble' : nat >= 20 - hero.mods.critRange ? 'critical' : total >= 12 ? 'good' : 'normal';
@@ -244,19 +267,11 @@ class Turn {
       case 'SWITCH_DOG':
         this.switchDog(event.id);
         return;
-      case 'REMOVE_DOG': {
-        const gone = state.kennel.find(({ id }) => id === event.id);
-        if (!gone) return;
-        state.kennel = state.kennel.filter((entry) => entry !== gone);
-        this.log(`${gone.dog?.name} se muda a una granja con mucho pasto y sin compiladores.`);
-        return;
-      }
-      case 'SWITCH_CLASS':
-        if (event.classId === hero.classId) return;
-        this.enterClass(event.classId);
-        this.log(`${this.dogName} se cambia de atuendo: ahora es ${CLASSES[event.classId].name}.`);
+      case 'REMOVE_DOG':
+        this.removeDog(event.id);
         return;
       case 'FILE_SAVED': {
+        this.countDay();
         if (ctx.now - state.limits.save < MINUTE) return;
         state.limits.save = ctx.now;
         state.counters.saves++;
@@ -264,6 +279,7 @@ class Turn {
         return;
       }
       case 'TESTS_PASSED': {
+        this.countDay();
         // Healing has no limit: running the tests is always good for the dog.
         this.heal(maxHp(hero.classId, hero.progress) * hero.mods.testHeal);
         if (ctx.now - state.limits.test < TEST_LIMIT_MS) return;
@@ -273,6 +289,7 @@ class Turn {
         return;
       }
       case 'COMMIT_CREATED': {
+        this.countDay();
         if (ctx.now - state.limits.commit < COMMIT_LIMIT_MS) return;
         state.limits.commit = ctx.now;
         state.counters.commits++;
@@ -308,6 +325,15 @@ class Turn {
         hero.progress.equipment[event.slot] = null;
         this.capHp();
         return;
+      case 'BUY':
+        this.buy(event.id);
+        return;
+      case 'RETIRE':
+        this.retire();
+        return;
+      case 'CHANGE_COAT':
+        if (state.dog && state.prestige > 0) state.dog.coat = event.coat;
+        return;
       case 'ENEMY_SPAWNED': {
         const { enemy } = event;
         if (state.enemies[enemy.id]) return;
@@ -337,8 +363,8 @@ class Turn {
 
   /** Sends the current dog to the kennel. The caller must put another one in its place. */
   private rest(): void {
-    const { dogId: id, dog, activeClass, classes, sleepUntil, inventory, buffs } = this.state;
-    this.state.kennel.push({ id, dog, activeClass, classes, sleepUntil, inventory, buffs });
+    const { dogId: id, dog, activeClass, classes, sleepUntil, inventory, buffs, prestige } = this.state;
+    this.state.kennel.push({ id, dog, activeClass, classes, sleepUntil, inventory, buffs, prestige });
   }
 
   private addDog({ name, coat, classId }: Extract<GameEvent, { type: 'ADD_DOG' }>): void {
@@ -348,6 +374,25 @@ class Turn {
     Object.assign(state, emptyCharacter(), { dog: { name, coat }, dogId: Math.max(...state.kennel.map(({ id }) => id)) + 1 });
     this.enterClass(classId);
     this.log(`${name}, ${CLASSES[classId].name}, llega a la casa y huele a todos.`);
+  }
+
+  private removeDog(id: number): void {
+    const { state } = this;
+    const gone = id === state.dogId ? state : state.kennel.find((entry) => entry.id === id);
+    if (!gone) return;
+    const farewell = `${gone.dog?.name} se muda a una granja con mucho pasto y sin compiladores.`;
+    if (id === state.dogId) {
+      const [next] = state.kennel;
+      if (next) this.switchDog(next.id);
+      else {
+        // The last one leaves an empty house: the panel asks for a new dog.
+        Object.assign(state, emptyCharacter());
+        state.boss = null;
+        state.bossArmed = true;
+      }
+    }
+    state.kennel = state.kennel.filter((entry) => entry.id !== id);
+    this.log(farewell);
   }
 
   private switchDog(id: number): void {
@@ -365,7 +410,55 @@ class Turn {
   private enterClass(classId: ClassId): void {
     this.state.activeClass = classId;
     this.state.classes[classId] ??= newClassProgress(classId);
-    this.state.buffs = { warCry: 0, imp: 0, vanish: 0, sureCrit: 0 };
+    const { feast, luckyBone } = this.state.buffs;
+    this.state.buffs = { ...emptyBuffs(), feast, luckyBone };
+  }
+
+  /** Back to level 1 with the same class. The items and the rest of the house stay. */
+  private retire(): void {
+    const { state, hero } = this;
+    if (!hero || !state.dog || hero.progress.level < MAX_LEVEL) return;
+    if (this.asleep) this.wake();
+    const { classId, progress: { equipment } } = hero;
+    const progress = { ...newClassProgress(classId), equipment };
+    progress.hp = maxHp(classId, progress);
+    state.classes[classId] = progress;
+    this.enterClass(classId);
+    state.prestige++;
+    if (state.prestige === 1) state.dog.coat = 'golden';
+    this.effects.push({ type: 'retire', stars: state.prestige });
+    this.log(`${this.dogName} se jubila con honores, recibe un reloj de oro, se lo come y vuelve al nivel 1.`);
+  }
+
+  private buy(id: string): void {
+    const { state, ctx, hero } = this;
+    const price = priceOf(id);
+    if (!hero || price === null || buyBlock(state, id, ctx.now)) return;
+    state.kibble -= price;
+    if (!isProduct(id)) {
+      const item = findItem(id)!;
+      state.inventory.push(id);
+      this.effects.push({ type: 'loot', itemId: id, rarity: item.rarity });
+      this.log(`Compra ${item.name} por ${price} croquetas. Pide bolsa.`);
+      return;
+    }
+    this.log(`${this.dogName} compra ${PRODUCTS[id].name} por ${price} croquetas.`);
+    switch (id) {
+      case 'broth':
+        if (this.asleep) this.wake();
+        this.heal(maxHp(hero.classId, hero.progress));
+        return;
+      case 'feast':
+        state.buffs.feast = ctx.now + FEAST_MS;
+        return;
+      case 'luckyBone':
+        state.buffs.luckyBone = 1;
+        return;
+      case 'respec':
+        hero.progress.talents = {};
+        this.capHp();
+        return;
+    }
   }
 
   /** Losing a bonus may leave the dog above its new maximum. */
@@ -383,7 +476,9 @@ class Turn {
     const item = rollItem(ctx.rng, minimum);
     this.effects.push({ type: 'loot', itemId: item.id, rarity: item.rarity });
     if (state.inventory.includes(item.id)) {
-      this.log(`Otro ${item.name}. Lo cambia por ${this.gainXp(DUPLICATE_XP)} XP.`);
+      const amount = DUPLICATE_KIBBLE[item.rarity];
+      this.gainKibble(amount);
+      this.log(`Otro ${item.name}. Lo cambia por ${amount} croquetas.`);
       return;
     }
     state.inventory.push(item.id);
@@ -462,6 +557,7 @@ class Turn {
     const enemy = state.enemies[id];
     if (!enemy || !hero) return;
     delete state.enemies[id];
+    this.countDay();
     const boss = enemy.kind === 'goblin' ? state.boss : null;
     if (boss) boss.solved++;
     const name = pick(ctx.rng, ENEMY_NAMES[enemy.kind]);

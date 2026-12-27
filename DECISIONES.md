@@ -52,3 +52,22 @@ Detalles que el plan no fijaba. Se eligió siempre la opción más simple.
 - **Solo se reduce la XP de la victoria y de guardar.** El daño a jefes, el botín, los contadores y las misiones no cambian. El límite de guardar por minuto es común.
 - **Los cambios de Git** se reconocen por el reflog, que también registra `git stash`. `git restore` y `git stash pop` no dejan rastro ahí y sí cuentan.
 - **No dan XP por modificar** los archivos de registro (`.log`) ni los que están fuera de la carpeta de trabajo.
+
+## Tienda, racha y jubilación (1.3.0)
+
+- **Los objetos repetidos** ya no dan 15 XP: dan croquetas según su rareza.
+- **Las croquetas y la racha son de la casa**, no de cada perro. Las jubilaciones y los efectos comprados son de cada perro.
+- **La oferta** son tres objetos que el perro no tiene, ordenados por la fecha. Al comprar uno entra el siguiente.
+- **Las compras no se pierden** al cambiar de clase, a diferencia de los efectos de las habilidades.
+- **Pelota del Olvido:** solo olvida los talentos de la clase actual. La subclase sigue siendo permanente hasta la jubilación.
+- **Un día cuenta** al guardar, resolver un problema, pasar tests o hacer un commit, aunque ya no dé XP.
+- **Descanso:** hasta dos días seguidos sin programar. Con tres, la racha vuelve a 1. El premio crece solo hasta el quinto día, para que perderla cueste poco.
+- **Si el reloj retrocede**, la racha sigue a la nueva fecha sin pagar ese día.
+- **La jubilación es por clase:** solo vuelve al nivel 1 la clase actual. El bono de XP vale para todas las clases del perro y sigue bajo el tope diario.
+
+## Eliminar perros y clase fija (1.4.0)
+
+Reemplaza lo dicho antes sobre cambiar de clase y sobre no poder despedir al perro que juega.
+
+- **Eliminar al que juega** da el turno al primero que descansa. Si era el último, el panel vuelve a la creación. Las croquetas, la racha, las misiones y los logros se quedan en la casa.
+- **La clase es fija** desde la creación, también al jubilarse. Las partidas que ya tenían varias clases guardan ese progreso, pero solo se juega con la activa.

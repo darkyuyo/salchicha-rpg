@@ -2,13 +2,13 @@
 import { computed, ref } from 'vue';
 import { CLASSES } from '../../src/engine/classes';
 import { cleanName, NAME_MAX } from '../../src/engine/save';
-import { CLASS_IDS, COATS, type ClassId, type Coat } from '../../src/engine/types';
+import { BASE_COATS, CLASS_IDS, type ClassId, type Coat } from '../../src/engine/types';
+import { COAT_NAMES } from './coats';
 import DogPreview from './DogPreview.vue';
 import { act } from './host';
 
 const props = defineProps<{ adding?: boolean }>();
 const emit = defineEmits<{ cancel: [] }>();
-const COAT_NAMES: Record<Coat, string> = { brown: 'Café', blackTan: 'Negro con fuego', cream: 'Crema' };
 const name = ref('');
 const coat = ref<Coat>('brown');
 const classId = ref<ClassId>('warrior');
@@ -29,12 +29,13 @@ function create(): void {
     </label>
     <fieldset>
       <legend>Pelaje</legend>
-      <label v-for="option in COATS" :key="option" class="option">
+      <label v-for="option in BASE_COATS" :key="option" class="option">
         <input v-model="coat" type="radio" name="coat" :value="option"> {{ COAT_NAMES[option] }}
       </label>
     </fieldset>
     <fieldset>
       <legend>Clase</legend>
+      <small>No se puede cambiar después.</small>
       <label v-for="id in CLASS_IDS" :key="id" class="option card">
         <input v-model="classId" type="radio" name="class" :value="id">
         <span><strong>{{ CLASSES[id].name }}</strong><small>{{ CLASSES[id].tagline }}</small><small>{{ CLASSES[id].passive.text }}</small></span>

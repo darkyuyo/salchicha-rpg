@@ -46,11 +46,11 @@ button:disabled { opacity: 0.55; cursor: default; }
 .log li:not(:first-child) { color: var(--muted); }
 
 .tabs { display: flex; margin: 0 -12px; border-bottom: 1px solid var(--line); }
-.tabs button { flex: 1; min-width: 0; padding: 7px 2px 5px; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+.tabs button { position: relative; flex: 1; min-width: 0; padding: 7px 2px 5px; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
 .tabs button:hover { color: var(--vscode-foreground); background: none; }
 .tabs button[aria-selected='true'] { color: var(--vscode-foreground); border-bottom-color: var(--vscode-focusBorder); font-weight: 600; }
 .tabs button:focus-visible { outline-offset: -2px; }
-.badge { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; vertical-align: 1px; background: var(--vscode-charts-red, #d2433f); }
+.badge { position: absolute; top: 3px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: var(--vscode-charts-red, #d2433f); }
 .panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .panel > .scene { margin-top: -10px; }
 h3 { margin: 6px 0 4px; font-size: 0.92em; color: var(--muted); font-weight: 600; }
@@ -68,6 +68,13 @@ h3 { margin: 6px 0 4px; font-size: 0.92em; color: var(--muted); font-weight: 600
   cursor: default; color: var(--vscode-foreground); background: var(--vscode-input-background, transparent); border: 1px dashed var(--line);
 }
 .buffs { font-weight: 600; }
+.purse { display: flex; gap: 8px; align-items: center; }
+.purse .icon { margin: -10px -14px; }
+.product { width: 100%; }
+.product.item { flex-direction: row; justify-content: flex-start; border-left: 3px solid var(--rarity); }
+.product.item[aria-disabled='true'], .product.item[aria-disabled='true']:hover { border-left: 3px solid var(--rarity); }
+.product .price { font-weight: 600; }
+.retirement { display: flex; flex-direction: column; gap: 6px; }
 
 .stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
 .stats div { display: flex; justify-content: space-between; gap: 4px; }
